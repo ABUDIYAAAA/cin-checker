@@ -364,7 +364,7 @@ export function decodeIdentifier(
 function looksLikeIdentifierToken(cell: string): boolean {
   const cleaned = normalizeToken(cell);
   return (
-    cleaned.length === 21 ||
+    (cleaned.length === 21 && /\d{4,}/.test(cleaned)) ||
     LLPIN_STRICT_REGEX.test(cleaned) ||
     LLPIN_NO_HYPHEN_REGEX.test(cleaned) ||
     FCRN_REGEX.test(cleaned) ||

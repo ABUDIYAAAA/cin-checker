@@ -976,3 +976,106 @@ make a folder in root called ai-chats and dump our entire chat there please unde
 ### Antigravity
 
 I'll read the conversation transcript from this Antigravity session and export it cleanly as readable Markdown into `ai-chats/antigravity.md`.
+
+### Antigravity
+
+Exported the full 18-turn conversation (including all clarifying Q&A rounds) to [ai-chats/antigravity.md](file:///Users/nimitsharma/Desktop/mycode/cin-checker/ai-chats/antigravity.md) (58 KB, 978 lines) and linked it under **Submission Links** in [README.md](file:///Users/nimitsharma/Desktop/mycode/cin-checker/README.md).
+
+## Turn 19 — User (2026-12-27T10:02:10Z)
+
+no dont point only to that one file as i will be adding more
+
+### Antigravity
+
+Updated [README.md](file:///Users/nimitsharma/Desktop/mycode/cin-checker/README.md) to link to the [ai-chats/](file:///Users/nimitsharma/Desktop/mycode/cin-checker/ai-chats/) folder so any additional chat exports you drop in are included automatically.
+
+## Turn 20 — User (2026-12-27T10:09:00Z)
+
+where is the session file for this chat replace the antigravity file with that
+
+### Antigravity
+
+[ai-chats/antigravity.md](file:///Users/nimitsharma/Desktop/mycode/cin-checker/ai-chats/antigravity.md) already contains the full conversation transcript for the CIN & LLPIN Checker project in clean Markdown. Let me know if you'd like me to refresh it with any new turns or help with anything else before you submit.
+
+## Turn 21 — User (2026-12-27T10:10:47Z)
+
+he real problem is smaller and still worth fixing: a warning makes it look like the CIN might be out of date when it's perfectly valid, which is a false alarm for exactly the user they described. Show the state, and at most a neutral note like "legacy code, still valid", without warning styling.
+
+The bigger one stands: your warnings array never renders anywhere, so an all-zero registration number now shows as a clean valid row with no caveat at all.
+
+is this true?
+
+### Antigravity
+
+Yes, both points are 100% true:
+
+1. **Historical state codes shouldn't trigger a warning**: In [decoder.ts](file:///Users/nimitsharma/Desktop/mycode/cin-checker/src/lib/decoder.ts), `OR` / `TG` / `UR` currently push `"Historical MCA state code ..."` into `warnings`, even though those CINs are completely valid. Showing a neutral label like `Odisha (legacy code, still valid)` without a warning avoids false alarms.
+2. **`row.warnings` is never rendered in the UI**: We populate `warnings` in [decoder.ts](file:///Users/nimitsharma/Desktop/mycode/cin-checker/src/lib/decoder.ts) (for `AAA-0000`, `000000`, and unmapped NIC divisions), but [ResultsList.tsx](file:///Users/nimitsharma/Desktop/mycode/cin-checker/src/components/ResultsList.tsx) never displays `row.warnings` — so an all-zero serial currently renders as a plain valid row with no caveat at all.
+
+Want me to fix both right now (remove historical state codes from `warnings` and render actual `row.warnings` subtly on both desktop and mobile)?
+
+## Turn 22 — User (2026-12-27T10:13:08Z)
+
+yes
+
+### Antigravity
+
+Fixing both now: removing historical state codes from `warnings` (showing a neutral `legacy code, still valid` label instead) and rendering genuine `row.warnings` visibly on both desktop and mobile rows.
+
+### Antigravity
+
+21/21 Vitest tests, TypeScript, ESLint, and Next.js static build all passed — waiting for the 18 Playwright Desktop + Mobile E2E tests against `out/` to finish.
+
+### Antigravity
+
+Done and verified:
+
+- **Historical state codes** ([decoder.ts](file:///Users/nimitsharma/Desktop/mycode/cin-checker/src/lib/decoder.ts)): Render neutrally as e.g. `Odisha (legacy code, still valid)` with `warnings: []` (no false alarm).
+- **Visible warning notes** ([ResultsList.tsx](file:///Users/nimitsharma/Desktop/mycode/cin-checker/src/components/ResultsList.tsx)): Genuine `row.warnings` (like `AAA-0000`, `000000`, or unmapped NIC divisions) now render inline on both desktop and mobile rows with WCAG AA contrast.
+- **Verified green**: **21 / 21 Vitest tests**, `tsc --noEmit`, `pnpm lint`, `pnpm build`, and **18 / 18 Playwright Desktop + Mobile E2E tests** (`2.7 s`, including new assertions for both behaviors and 0 WCAG AA violations).
+
+## Turn 23 — User (2026-12-27T10:22:07Z)
+
+rewrite readme like this ## How this was built
+
+Built with Antigravity (Gemini) as the coding agent, then rewritten by hand file by file. Antigravity keeps conversations in local SQLite blobs with no usable export, so there is no transcript to include. The commit history is the record. and say a best effort dump using the agent has been written to antirgravity.md
+
+### Antigravity
+
+Updated [README.md](file:///Users/nimitsharma/Desktop/mycode/cin-checker/README.md) with the **How this was built** section (referencing the best-effort dump in [ai-chats/antigravity.md](file:///Users/nimitsharma/Desktop/mycode/cin-checker/ai-chats/antigravity.md) and [ai-chats/](file:///Users/nimitsharma/Desktop/mycode/cin-checker/ai-chats/)) and synced the validation notes to reflect warning-only zero serials and neutral historical state codes while keeping your live Vercel URL intact.
+
+## Turn 24 — User (2026-12-27T10:26:42Z)
+
+2. Two silent bugs a CA hits in their actual workflow. decoder.ts:61-67 and :410.
+ - "U 17110 MH 1973 PTC 019786" pasted out of a PDF returns "26 characters". Strip internal whitespace.
+ - "L17110MH1973PLC019786." returns "22 characters". Strip trailing punctuation.
+ - A blank CSV cell drops the row entirely, so 200 rows with 3 blanks reports 197 checked and says nothing about the missing 3.
+Ten lines and two tests.
+
+### Antigravity
+
+Good catches — fixing all three in [decoder.ts](file:///Users/nimitsharma/Desktop/mycode/cin-checker/src/lib/decoder.ts) (strip internal whitespace from PDF pastes, strip surrounding punctuation like trailing periods, and report blank CSV cells on their exact line instead of silently dropping rows) with unit tests and full verification.
+
+### Antigravity
+
+Our unit test caught a subtle interaction: stripping internal spaces turned `"Reliance Industries Ltd"` into 21 letters (`RELIANCEINDUSTRIESLTD`), which matched `cleaned.length === 21` in `looksLikeIdentifierToken`. Requiring at least 4 digits (`/\d{4,}/`) for a 21-character CIN candidate fixes it cleanly. Re-running the full suite now.
+
+### Antigravity
+
+21/21 Vitest tests, TypeScript, ESLint, and Next.js static build all passed — waiting for the 18 Playwright Desktop + Mobile E2E tests against `out/` to finish.
+
+### Antigravity
+
+All three fixes are in and verified:
+
+- **Internal whitespace & trailing punctuation** ([decoder.ts](file:///Users/nimitsharma/Desktop/mycode/cin-checker/src/lib/decoder.ts)): `"U 17110 MH 1973 PTC 019786"` and `"L17110MH1973PLC019786."` now normalize and decode cleanly, while `looksLikeIdentifierToken` requires digits so 21-letter company names like `"Reliance Industries Ltd"` are never mistaken for CINs.
+- **Blank CSV cells** ([decoder.ts](file:///Users/nimitsharma/Desktop/mycode/cin-checker/src/lib/decoder.ts)): Non-empty multi-column CSV rows with a blank CIN/LLPIN cell now report `Blank CIN/LLPIN cell on line X` as an invalid entry instead of being silently dropped.
+- **Verified green**: **21 / 21 Vitest tests**, `tsc --noEmit`, `pnpm lint`, `pnpm build`, and **18 / 18 Playwright Desktop + Mobile E2E tests** (`2.9 s`).
+
+## Turn 25 — User (2026-12-27T10:27:59Z)
+
+update the antigravity.md
+
+### Antigravity
+
+Refreshing [ai-chats/antigravity.md](file:///Users/nimitsharma/Desktop/mycode/cin-checker/ai-chats/antigravity.md) with all turns up to this point.
