@@ -97,12 +97,7 @@ export default function Home() {
         <FaqSection />
       </main>
 
-      <footer className="border-t border-[#F3F4F6] px-4 py-6 sm:px-6">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 text-xs text-[#6B7280] sm:flex-row">
-          <p>Runs locally in your browser. No identifiers leave your device.</p>
-          <p>Based on MCA CIN &amp; LLPIN format specifications.</p>
-        </div>
-      </footer>
+
     </div>
   );
 }
