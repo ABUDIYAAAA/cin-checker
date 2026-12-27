@@ -59,19 +59,7 @@ export default function Home() {
 
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <nav
-        aria-label="Site"
-        className="border-b border-[#F3F4F6] px-4 py-3.5 sm:px-6"
-      >
-        <div className="mx-auto flex max-w-5xl items-center justify-between">
-          <span className="text-sm font-semibold tracking-tight text-[#181C2E]">
-            File<span className="text-[#8B54A4]">Sure</span>
-          </span>
-          <span className="text-xs text-[#6B7280]">
-            MCA Format Reference Tool
-          </span>
-        </div>
-      </nav>
+
 
       <main className="flex-1 px-4 pt-12 sm:px-6 sm:pt-16">
         <header className="mx-auto max-w-3xl text-center">
