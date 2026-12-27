@@ -83,6 +83,27 @@ describe("decodeIdentifier — valid & invalid LLPINs", () => {
     expect(res.companyType).toBe("Limited Liability Partnership");
   });
 
+  it("normalizes Word/PDF en-dash and em-dash in LLPINs", () => {
+    const enDash = decodeIdentifier("AAA\u20131234", 1, false, 2026);
+    expect(enDash.valid).toBe(true);
+    expect(enDash.normalized).toBe("AAA-1234");
+
+    const emDash = decodeIdentifier("AAB\u20145678", 1, false, 2026);
+    expect(emDash.valid).toBe(true);
+    expect(emDash.normalized).toBe("AAB-5678");
+  });
+
+  it("strips UTF-8 BOM and zero-width characters from Excel/Tally exports", () => {
+    const { results, summary } = decodeBatch(
+      "\uFEFFL17110MH1973PLC019786\n\u200BAAA-1234",
+      2026
+    );
+    expect(summary.total).toBe(2);
+    expect(summary.valid).toBe(2);
+    expect(results[0].normalized).toBe("L17110MH1973PLC019786");
+    expect(results[1].normalized).toBe("AAA-1234");
+  });
+
   it("flags an LLPIN missing its hyphen with a helpful suggestion", () => {
     const res = decodeIdentifier("AAB5678", 1, false, 2026);
     expect(res.valid).toBe(false);

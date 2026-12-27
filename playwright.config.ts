@@ -28,9 +28,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm exec next dev -p 3100 -H 127.0.0.1",
+    command: "node scripts/serve-static.mjs",
     url: "http://127.0.0.1:3100",
     reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
+    timeout: 30_000,
   },
 });

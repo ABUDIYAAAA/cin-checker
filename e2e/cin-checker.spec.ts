@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
 test.describe("CIN & LLPIN Checker E2E", () => {
@@ -164,6 +165,77 @@ test.describe("CIN & LLPIN Checker E2E", () => {
 
     await expect(
       page.getByText(/Ministry of Corporate Affairs \(MCA\) has six fixed segments/)
+    ).toBeVisible();
+  });
+
+  test("handles BOM-prefixed CSV, Word en-dash LLPIN, and rejects binary files", async ({
+    page,
+  }) => {
+    const fileInput = page.locator('input[type="file"]');
+
+    // Binary file renamed to .csv should be rejected cleanly
+    await fileInput.setInputFiles({
+      name: "corrupt.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from([0x00, 0x01, 0x02, 0x03]),
+    });
+    await expect(page.locator("main").getByRole("alert")).toContainText(
+      "doesn't look like plain text or CSV"
+    );
+
+    // UTF-8 BOM + Word en-dash LLPIN should decode cleanly
+    const bomCsv = "\uFEFFCIN\nL17110MH1973PLC019786\nAAA\u20131234";
+    await fileInput.setInputFiles({
+      name: "tally-export.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(bomCsv, "utf-8"),
+    });
+
+    const results = page.getByRole("region", { name: "Decoded results" });
+    await expect(results).toContainText("2 checked");
+    await expect(results).toContainText("2 valid");
+    await expect(results).toContainText("AAA-1234");
+  });
+
+  test("passes WCAG 2.0/2.1 AA accessibility checks with zero console errors", async ({
+    page,
+  }) => {
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    // Check initial page state
+    const initialScan = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(initialScan.violations).toEqual([]);
+
+    // Load sample dataset and check results state
+    await page.getByRole("button", { name: "Load sample" }).click();
+    await expect(
+      page.getByRole("region", { name: "Decoded results" })
+    ).toBeVisible();
+
+    const resultsScan = await new AxeBuilder({ page })
+      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+      .analyze();
+    expect(resultsScan.violations).toEqual([]);
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("serves custom 404 page for unknown routes", async ({ page }) => {
+    const response = await page.goto("/non-existent-route");
+    expect(response?.status()).toBe(404);
+    await expect(
+      page.getByRole("heading", { name: "Page not found" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /Back to CIN & LLPIN Checker/i })
     ).toBeVisible();
   });
 });
