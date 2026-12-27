@@ -56,7 +56,9 @@ export function ResultsList({
   const [filter, setFilter] = useState<FilterMode>("all");
   const [page, setPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle"
+  );
   const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -84,10 +86,11 @@ export function ResultsList({
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(resultsToTsv(filtered));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      setCopyStatus("copied");
+      window.setTimeout(() => setCopyStatus("idle"), 1800);
     } catch {
-      // Fallback ignored silently if clipboard is unavailable
+      setCopyStatus("failed");
+      window.setTimeout(() => setCopyStatus("idle"), 2500);
     }
   };
 
@@ -188,9 +191,17 @@ export function ResultsList({
             type="button"
             onClick={handleCopy}
             disabled={filtered.length === 0}
-            className="cursor-pointer font-medium text-[#4B5563] underline-offset-4 transition-colors hover:text-[#8B54A4] hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+            className={`cursor-pointer font-medium underline-offset-4 transition-colors hover:underline disabled:cursor-not-allowed disabled:opacity-40 ${
+              copyStatus === "failed"
+                ? "text-[#B91C1C]"
+                : "text-[#4B5563] hover:text-[#8B54A4]"
+            }`}
           >
-            {copied ? "Copied" : "Copy"}
+            {copyStatus === "copied"
+              ? "Copied"
+              : copyStatus === "failed"
+                ? "Copy failed"
+                : "Copy"}
           </button>
           <button
             type="button"
@@ -198,10 +209,17 @@ export function ResultsList({
             disabled={filtered.length === 0}
             className="cursor-pointer font-medium text-[#8B54A4] underline-offset-4 transition-colors hover:text-[#74428C] hover:underline disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Export CSV
+            {filter === "all"
+              ? "Export CSV"
+              : `Export ${filtered.length.toLocaleString()} filtered CSV`}
           </button>
         </div>
       </div>
+
+      <p className="mt-2.5 text-xs text-[#6B7280]">
+        Structural &amp; format validation only — does not confirm live MCA
+        registration or active company status.
+      </p>
 
       {filtered.length === 0 ? (
         <p className="py-10 text-center text-sm text-[#6B7280]">
@@ -296,13 +314,25 @@ export function ResultsList({
                           {row.entity}
                         </td>
                         <td className="px-2.5 py-3.5 align-top text-[#4B5563] whitespace-nowrap">
-                          {row.listing}
+                          {row.listing === "Not applicable" ? (
+                            <span className="text-[#6B7280]">
+                              Not applicable
+                            </span>
+                          ) : (
+                            row.listing
+                          )}
                         </td>
                         <td className="px-2.5 py-3.5 align-top text-[#4B5563]">
-                          {row.stateName ?? "—"}
+                          {row.stateName ?? (
+                            <span className="text-[#6B7280]">Not encoded</span>
+                          )}
                         </td>
                         <td className="px-2.5 py-3.5 align-top tabular-nums text-[#4B5563] whitespace-nowrap">
-                          {row.year ?? "—"}
+                          {row.year ?? (
+                            <span className="font-sans text-[#6B7280]">
+                              Not encoded
+                            </span>
+                          )}
                         </td>
                         <td className="px-2.5 py-3.5 align-top text-[#181C2E]">
                           {row.companyType}
@@ -313,19 +343,25 @@ export function ResultsList({
                               <span className="font-mono text-[13px] text-[#181C2E]">
                                 {row.industryCode}
                               </span>
-                              {row.industryLabel && (
-                                <span className="text-[#6B7280]">
-                                  {" "}
-                                  &middot; {row.industryLabel}
-                                </span>
-                              )}
+                              <span className="text-[#6B7280]">
+                                {" "}
+                                &middot;{" "}
+                                {row.industryLabel ??
+                                  "Description unavailable"}
+                              </span>
                             </>
                           ) : (
-                            "—"
+                            <span className="text-[#6B7280]">
+                              Not applicable
+                            </span>
                           )}
                         </td>
                         <td className="py-3.5 pl-2.5 align-top font-mono text-[13px] text-[#4B5563] whitespace-nowrap">
-                          {row.registrationNumber ?? "—"}
+                          {row.registrationNumber ?? (
+                            <span className="font-sans text-[#6B7280]">
+                              Not encoded
+                            </span>
+                          )}
                         </td>
                       </tr>
                       {isExpanded && (
@@ -430,13 +466,13 @@ export function ResultsList({
                     <div>
                       <dt className="text-[#6B7280]">State</dt>
                       <dd className="mt-0.5 text-[#181C2E]">
-                        {row.stateName ?? "—"}
+                        {row.stateName ?? "Not encoded"}
                       </dd>
                     </div>
                     <div>
                       <dt className="text-[#6B7280]">Year</dt>
                       <dd className="mt-0.5 tabular-nums text-[#181C2E]">
-                        {row.year ?? "—"}
+                        {row.year ?? "Not encoded"}
                       </dd>
                     </div>
                     <div className="col-span-2">

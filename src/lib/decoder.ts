@@ -9,18 +9,26 @@ import {
 export { resultsToCsv, resultsToTsv } from "./csv";
 
 export type EntityKind = "Company" | "LLP";
-export type ListingStatus = "Listed" | "Unlisted";
+export type ListingStatus = "Listed" | "Unlisted" | "Not applicable";
 
 export interface DecodedResult {
   lineNumber: number;
   raw: string;
   normalized: string;
+  /** True only when both formatValid and semanticValid pass. */
   valid: boolean;
+  /** Character-level structural match (21-char CIN or AAA-1234 LLPIN). */
+  formatValid: boolean;
+  /** Known MCA code lookups and statutory domain rules (e.g., OPC >= 2014). */
+  semanticValid: boolean;
+  /** Always false in Phase 1 — no live MCA registry lookup is performed. */
+  registryVerified: false;
   isDuplicate: boolean;
   entity: EntityKind | null;
   listing: ListingStatus | null;
   stateCode: string | null;
   stateName: string | null;
+  stateIsLegacy: boolean;
   year: number | null;
   companyTypeCode: string | null;
   companyType: string | null;
@@ -28,6 +36,7 @@ export interface DecodedResult {
   industryLabel: string | null;
   registrationNumber: string | null;
   errors: string[];
+  warnings: string[];
 }
 
 export interface BatchSummary {
@@ -70,11 +79,15 @@ export function decodeIdentifier(
     raw: rawToken.trim(),
     normalized,
     valid: false,
+    formatValid: false,
+    semanticValid: false,
+    registryVerified: false,
     isDuplicate,
     entity: null,
     listing: null,
     stateCode: null,
     stateName: null,
+    stateIsLegacy: false,
     year: null,
     companyTypeCode: null,
     companyType: null,
@@ -82,18 +95,24 @@ export function decodeIdentifier(
     industryLabel: null,
     registrationNumber: null,
     errors: [],
+    warnings: [],
   };
 
   if (!normalized) {
     return { ...base, errors: ["Empty entry"] };
   }
 
-  // 1. Valid LLPIN: AAA-1234 (serial cannot be 0000)
+  // 1. Valid LLPIN: AAA-1234 (listing status is not encoded / not applicable to LLPs)
   if (LLPIN_STRICT_REGEX.test(normalized)) {
     if (normalized.endsWith("-0000")) {
       return {
         ...base,
+        formatValid: true,
+        semanticValid: false,
         entity: "LLP",
+        listing: "Not applicable",
+        companyTypeCode: "LLP",
+        companyType: "Limited Liability Partnership",
         errors: ["Invalid LLPIN number '0000' — serial number cannot be 0000"],
       };
     }
@@ -101,8 +120,10 @@ export function decodeIdentifier(
     return {
       ...base,
       valid: true,
+      formatValid: true,
+      semanticValid: true,
       entity: "LLP",
-      listing: "Unlisted",
+      listing: "Not applicable",
       companyTypeCode: "LLP",
       companyType: "Limited Liability Partnership",
     };
@@ -188,8 +209,10 @@ export function decodeIdentifier(
     };
   }
 
-  // Validate all 6 CIN segments independently so every issue is reported
-  const errors: string[] = [];
+  // Validate character-level format and semantic/domain rules separately
+  const formatErrors: string[] = [];
+  const semanticErrors: string[] = [];
+  const warnings: string[] = [];
 
   const listingChar = normalized[0];
   const industryCode = normalized.slice(1, 6);
@@ -205,7 +228,7 @@ export function decodeIdentifier(
   } else if (listingChar === "U") {
     listing = "Unlisted";
   } else {
-    errors.push(
+    formatErrors.push(
       `Invalid listing code '${listingChar}' (pos 1) — must be L (Listed) or U (Unlisted)`
     );
   }
@@ -217,8 +240,13 @@ export function decodeIdentifier(
     validIndustryCode = industryCode;
     const division = industryCode.slice(0, 2);
     industryLabel = NIC_DIVISIONS[division] ?? null;
+    if (!industryLabel) {
+      warnings.push(
+        `NIC-2004 division '${division}' description unavailable in local table`
+      );
+    }
   } else {
-    errors.push(
+    formatErrors.push(
       `Invalid industry code '${industryCode}' (pos 2–6) — must be 5 digits`
     );
   }
@@ -226,24 +254,37 @@ export function decodeIdentifier(
   // Segment 3: 2-letter State / UT ROC code
   let validStateCode: string | null = null;
   let stateName: string | null = null;
-  const stateInfo = STATE_CODES[stateCode];
-  if (stateInfo) {
-    validStateCode = stateCode;
-    stateName = stateInfo.legacy ? `${stateInfo.name} (legacy)` : stateInfo.name;
+  let stateIsLegacy = false;
+  if (!/^[A-Z]{2}$/.test(stateCode)) {
+    formatErrors.push(
+      `Invalid state code '${stateCode}' (pos 7–8) — must be 2 letters`
+    );
   } else {
-    errors.push(`Unknown state code '${stateCode}' (pos 7–8)`);
+    const stateInfo = STATE_CODES[stateCode];
+    if (stateInfo) {
+      validStateCode = stateCode;
+      stateIsLegacy = Boolean(stateInfo.legacy);
+      stateName = stateInfo.legacy
+        ? `${stateInfo.name} (historical code)`
+        : stateInfo.name;
+      if (stateInfo.legacy) {
+        warnings.push(`Historical MCA state code '${stateCode}'`);
+      }
+    } else {
+      semanticErrors.push(`Unknown state code '${stateCode}' (pos 7–8)`);
+    }
   }
 
   // Segment 4: 4-digit Year of incorporation
   let year: number | null = null;
   if (!/^\d{4}$/.test(yearStr)) {
-    errors.push(
+    formatErrors.push(
       `Invalid incorporation year '${yearStr}' (pos 9–12) — must be 4 digits`
     );
   } else {
     const parsedYear = Number.parseInt(yearStr, 10);
     if (parsedYear < MIN_YEAR || parsedYear > currentYear) {
-      errors.push(
+      semanticErrors.push(
         `Invalid incorporation year '${yearStr}' (pos 9–12) — must be between ${MIN_YEAR} and ${currentYear}`
       );
     } else {
@@ -254,48 +295,59 @@ export function decodeIdentifier(
   // Segment 5: 3-letter Company ownership / type code
   let validTypeCode: string | null = null;
   let companyType: string | null = null;
-  if (COMPANY_TYPES[typeCode]) {
+  if (!/^[A-Z]{3}$/.test(typeCode)) {
+    formatErrors.push(
+      `Invalid company type '${typeCode}' (pos 13–15) — must be 3 letters`
+    );
+  } else if (COMPANY_TYPES[typeCode]) {
     validTypeCode = typeCode;
     companyType = COMPANY_TYPES[typeCode];
   } else {
-    errors.push(`Unknown company type '${typeCode}' (pos 13–15)`);
+    semanticErrors.push(`Unknown company type '${typeCode}' (pos 13–15)`);
   }
 
   // Segment 6: 6-digit ROC registration number
   let validRegNumber: string | null = null;
   if (!/^\d{6}$/.test(regNumber)) {
-    errors.push(
+    formatErrors.push(
       `Invalid registration number '${regNumber}' (pos 16–21) — must be 6 digits`
     );
   } else if (regNumber === "000000") {
-    errors.push(
+    semanticErrors.push(
       "Invalid registration number '000000' (pos 16–21) — cannot be all zeros"
     );
   } else {
     validRegNumber = regNumber;
   }
 
-  // Domain cross-checks: OPC rules under the Companies Act, 2013 (effective 2014)
+  // Statutory domain cross-checks: OPC rules under the Companies Act, 2013 (effective 2014)
   if (validTypeCode === "OPC") {
     if (listing === "Listed") {
-      errors.push(
+      semanticErrors.push(
         "One Person Companies (OPC) cannot be listed — listing code (pos 1) must be U"
       );
     }
     if (year !== null && year < 2014) {
-      errors.push(
+      semanticErrors.push(
         `One Person Companies (OPC) were introduced in 2014 — incorporation year '${year}' is invalid for an OPC`
       );
     }
   }
 
+  const formatValid = formatErrors.length === 0;
+  const semanticValid = formatValid && semanticErrors.length === 0;
+  const errors = [...formatErrors, ...semanticErrors];
+
   return {
     ...base,
-    valid: errors.length === 0,
+    valid: formatValid && semanticValid,
+    formatValid,
+    semanticValid,
     entity: "Company",
     listing,
     stateCode: validStateCode,
     stateName,
+    stateIsLegacy,
     year,
     companyTypeCode: validTypeCode,
     companyType,
@@ -303,6 +355,7 @@ export function decodeIdentifier(
     industryLabel,
     registrationNumber: validRegNumber,
     errors,
+    warnings,
   };
 }
 

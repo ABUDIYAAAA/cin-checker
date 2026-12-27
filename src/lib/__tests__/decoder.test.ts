@@ -59,25 +59,32 @@ describe("decodeIdentifier — valid CINs", () => {
   it("supports legacy state codes and labels them clearly", () => {
     const orRes = decodeIdentifier("U17110OR2005PTC001234", 1, false, 2026);
     expect(orRes.valid).toBe(true);
-    expect(orRes.stateName).toBe("Odisha (legacy)");
+    expect(orRes.stateIsLegacy).toBe(true);
+    expect(orRes.stateName).toBe("Odisha (historical code)");
+    expect(orRes.warnings.length).toBeGreaterThan(0);
 
     const tgRes = decodeIdentifier("U72200TG2016PTC109876", 1, false, 2026);
     expect(tgRes.valid).toBe(true);
-    expect(tgRes.stateName).toBe("Telangana (legacy)");
+    expect(tgRes.stateIsLegacy).toBe(true);
+    expect(tgRes.stateName).toBe("Telangana (historical code)");
 
     const utRes = decodeIdentifier("U45201UT2019PLC004321", 1, false, 2026);
     expect(utRes.valid).toBe(true);
+    expect(utRes.stateIsLegacy).toBe(false);
     expect(utRes.stateName).toBe("Uttarakhand");
   });
 });
 
 describe("decodeIdentifier — valid & invalid LLPINs", () => {
-  it("decodes a valid LLPIN", () => {
+  it("decodes a valid LLPIN with listing as Not applicable", () => {
     const res = decodeIdentifier("aaa-1234", 1, false, 2026);
     expect(res.valid).toBe(true);
+    expect(res.formatValid).toBe(true);
+    expect(res.semanticValid).toBe(true);
+    expect(res.registryVerified).toBe(false);
     expect(res.normalized).toBe("AAA-1234");
     expect(res.entity).toBe("LLP");
-    expect(res.listing).toBe("Unlisted");
+    expect(res.listing).toBe("Not applicable");
     expect(res.stateName).toBeNull();
     expect(res.year).toBeNull();
     expect(res.companyType).toBe("Limited Liability Partnership");
@@ -136,13 +143,16 @@ describe("decodeIdentifier — invalid CINs", () => {
   it("reports all broken segments in a 21-character CIN at once", () => {
     const res = decodeIdentifier("X17A10ZZ2099XYZ01978A", 1, false, 2026);
     expect(res.valid).toBe(false);
+    expect(res.formatValid).toBe(false);
+    expect(res.semanticValid).toBe(false);
     expect(res.errors).toHaveLength(6);
-    expect(res.errors[0]).toContain("Invalid listing code 'X'");
-    expect(res.errors[1]).toContain("Invalid industry code '17A10'");
-    expect(res.errors[2]).toContain("Unknown state code 'ZZ'");
-    expect(res.errors[3]).toContain("Invalid incorporation year '2099'");
-    expect(res.errors[4]).toContain("Unknown company type 'XYZ'");
-    expect(res.errors[5]).toContain("Invalid registration number '01978A'");
+    const joined = res.errors.join("\n");
+    expect(joined).toContain("Invalid listing code 'X'");
+    expect(joined).toContain("Invalid industry code '17A10'");
+    expect(joined).toContain("Unknown state code 'ZZ'");
+    expect(joined).toContain("Invalid incorporation year '2099'");
+    expect(joined).toContain("Unknown company type 'XYZ'");
+    expect(joined).toContain("Invalid registration number '01978A'");
   });
 
   it("rejects years prior to 1850", () => {
@@ -154,6 +164,8 @@ describe("decodeIdentifier — invalid CINs", () => {
   it("enforces MCA business rules for OPC and all-zero registration numbers", () => {
     const listedOpc = decodeIdentifier("L74999KA2021OPC145678", 1, false, 2026);
     expect(listedOpc.valid).toBe(false);
+    expect(listedOpc.formatValid).toBe(true);
+    expect(listedOpc.semanticValid).toBe(false);
     expect(listedOpc.errors[0]).toContain("cannot be listed");
 
     const pre2014Opc = decodeIdentifier("U74999KA2010OPC145678", 1, false, 2026);

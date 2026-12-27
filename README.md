@@ -4,6 +4,19 @@ A fast, client-side web tool to validate and decode Indian **Corporate Identity 
 
 Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for static export (`output: "export"`).
 
+## Submission Links
+
+- **Live Application**: *(Add deployed Vercel URL here)*
+- **AI Conversations**: *(Add `ai-chats/` folder or links here)*
+- **5-Minute Demo Video**: *(Add demo video link here)*
+
+## Validation Scope & Sources
+
+- **Structural & semantic validation only** (`registryVerified: false`): runs 100% locally in the browser and does **not** confirm live MCA registration or active company status.
+- **Format vs. semantic separation**: `DecodedResult` tracks `formatValid` (character structure), `semanticValid` (known MCA codes & statutory rules), `registryVerified` (`false`), `errors`, and `warnings` (e.g., historical state codes or unmapped NIC divisions).
+- **Industry reference**: 2-digit divisions follow **NIC-2004** (Ministry of Statistics and Programme Implementation / MCA CIN master convention). Unmapped divisions display `Description unavailable` with a warning rather than guessing.
+- **LLPIN semantics**: Listing status is explicitly reported as `Not applicable`, and state / incorporation year as `Not encoded`.
+
 ## What It Decodes & Validates
 
 - **21-character CIN** (e.g. `L17110MH1973PLC019786`):
