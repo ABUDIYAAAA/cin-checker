@@ -10,10 +10,14 @@ Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for st
 - **AI Conversations**: [ai-chats/](./ai-chats/)
 - **5-Minute Demo Video**: *(Add demo video link here)*
 
+## How this was built
+
+Built with Antigravity (Gemini) as the coding agent, then reviewed and refined file by file. Antigravity keeps conversations in local SQLite blobs with no built-in export, so the commit history is the primary record; a best-effort dump written using the agent is included in [ai-chats/antigravity.md](./ai-chats/antigravity.md) (alongside other AI chats in [ai-chats/](./ai-chats/)).
+
 ## Validation Scope & Sources
 
 - **Structural & semantic validation only** (`registryVerified: false`): runs 100% locally in the browser and does **not** confirm live MCA registration or active company status.
-- **Format vs. semantic separation**: `DecodedResult` tracks `formatValid` (character structure), `semanticValid` (known MCA codes & statutory rules), `registryVerified` (`false`), `errors`, and `warnings` (e.g., historical state codes or unmapped NIC divisions).
+- **Format vs. semantic separation**: `DecodedResult` tracks `formatValid` (character structure), `semanticValid` (known MCA codes & statutory rules), `registryVerified` (`false`), `errors`, and `warnings` (e.g., unusual all-zero serials or unmapped NIC divisions). Historical state codes (`OR`, `TG`, `UR`, `UA`, `DD`, `CG`) are shown neutrally as still valid without triggering warnings.
 - **Industry reference**: 2-digit divisions follow **NIC-2004** (Ministry of Statistics and Programme Implementation / MCA CIN master convention). Unmapped divisions display `Description unavailable` with a warning rather than guessing.
 - **LLPIN semantics**: Listing status is explicitly reported as `Not applicable`, and state / incorporation year as `Not encoded`.
 
@@ -25,10 +29,10 @@ Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for st
   - State / Union Territory ROC code (all 36+ MCA jurisdictions, including legacy codes `OR`, `TG`, `UR`, `UA`, `DD`, `CG`)
   - Year of incorporation (`1850`–current year)
   - Company ownership / type (all 12 MCA codes: `PLC`, `PTC`, `OPC`, `GOI`, `SGC`, `NPL`, `FTC`, `FLC`, `ULL`, `ULT`, `GAP`, `GAT`)
-  - 6-digit ROC registration number (rejects all-zero `000000`)
+  - 6-digit ROC registration number (warns on unusual all-zero `000000`)
   - **MCA domain cross-checks**: rejects listed OPCs (`L...OPC...`) and pre-2014 OPCs
 - **LLPIN** (e.g. `AAA-1234`):
-  - Validates `AAA-1234` format (rejects `0000` serials, flags missing hyphens with a suggested fix, normalizes Word/PDF en-dashes and em-dashes)
+  - Validates `AAA-1234` format (warns on unusual `0000` serials, flags missing hyphens with a suggested fix, normalizes Word/PDF en-dashes and em-dashes)
 - **Exact multi-issue error reporting**: Every broken segment in a 21-character CIN is reported at once with character positions.
 - **Real-world bulk workflows**:
   - Paste one per line, comma/tab-separated lists, or multi-column CSV/Excel exports (`Company Name, CIN, Status`)
