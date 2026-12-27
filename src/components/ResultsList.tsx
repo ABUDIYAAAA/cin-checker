@@ -75,7 +75,10 @@ export function ResultsList({ results, summary }: ResultsListProps) {
       {/* Summary, filters, and export actions */}
       <div className="flex flex-col gap-3 border-b border-[#E5E7EB] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
-          <p className="text-sm text-[#4B5563] tabular-nums">
+          <p
+            aria-live="polite"
+            className="text-sm text-[#4B5563] tabular-nums"
+          >
             <span className="font-medium text-[#181C2E]">
               {summary.total.toLocaleString()}
             </span>{" "}
@@ -186,7 +189,7 @@ export function ResultsList({ results, summary }: ResultsListProps) {
                       <td className="py-3.5 pr-4 align-top font-mono text-[13px] text-[#181C2E] whitespace-nowrap">
                         {row.normalized}
                         {row.isDuplicate && (
-                          <span className="ml-2 font-sans text-xs text-[#9CA3AF]">
+                          <span className="ml-2 font-sans text-xs text-[#6B7280]">
                             duplicate
                           </span>
                         )}
@@ -264,7 +267,7 @@ export function ResultsList({ results, summary }: ResultsListProps) {
                       {row.normalized}
                     </p>
                     {row.isDuplicate && (
-                      <span className="shrink-0 text-xs text-[#9CA3AF]">
+                      <span className="shrink-0 text-xs text-[#6B7280]">
                         duplicate
                       </span>
                     )}

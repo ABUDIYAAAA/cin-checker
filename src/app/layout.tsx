@@ -18,6 +18,18 @@ export const metadata: Metadata = {
   title: "CIN & LLPIN Checker — Decode Indian Company & LLP Identifiers",
   description:
     "Validate and decode Indian 21-character Corporate Identity Numbers (CIN) and LLPINs in bulk. Instant local decoding for CAs, lawyers, and business owners.",
+  openGraph: {
+    title: "CIN & LLPIN Checker",
+    description:
+      "Validate and decode Indian Corporate Identity Numbers (CIN) and LLPINs in bulk — locally in your browser.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "CIN & LLPIN Checker",
+    description:
+      "Validate and decode Indian Corporate Identity Numbers (CIN) and LLPINs in bulk.",
+  },
 };
 
 export default function RootLayout({

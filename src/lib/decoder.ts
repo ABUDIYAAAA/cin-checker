@@ -50,7 +50,11 @@ export function decodeIdentifier(
   isDuplicate = false,
   currentYear = getCurrentYear()
 ): DecodedResult {
-  const normalized = rawToken.trim().toUpperCase();
+  const normalized = rawToken
+    .replace(/[\uFEFF\u200B-\u200D]/g, "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .trim()
+    .toUpperCase();
 
   const base: DecodedResult = {
     lineNumber,
@@ -256,7 +260,8 @@ export function decodeBatch(
   rawInput: string,
   currentYear = getCurrentYear()
 ): { results: DecodedResult[]; summary: BatchSummary } {
-  const lines = rawInput.split(/\r?\n/);
+  const cleanedInput = rawInput.replace(/^\uFEFF/, "");
+  const lines = cleanedInput.split(/\r?\n/);
   const seen = new Set<string>();
   const results: DecodedResult[] = [];
 

@@ -49,6 +49,10 @@ export function InputBox({
         onNotice("The uploaded file is empty.");
         return;
       }
+      if (content.includes("\u0000")) {
+        onNotice("The uploaded file doesn't look like plain text or CSV.");
+        return;
+      }
       onNotice(null);
       onChange(content);
       onSubmit(content);
@@ -145,7 +149,7 @@ export function InputBox({
               </button>
             )}
             {nonEmptyLines > 0 && (
-              <span className="tabular-nums text-[#9CA3AF]">
+              <span className="tabular-nums text-[#6B7280]">
                 {nonEmptyLines.toLocaleString()}{" "}
                 {nonEmptyLines === 1 ? "line" : "lines"}
               </span>
