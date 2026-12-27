@@ -8,7 +8,6 @@ Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for st
 
 - **Live Application**: [Live View](https://cin-checker-pi.vercel.app)
 - **AI Conversations**: [ai-chats/](./ai-chats/)
-- **5-Minute Demo Video**: *(Add demo video link here)*
 
 ## How this was built
 
