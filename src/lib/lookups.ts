@@ -1,6 +1,6 @@
 export interface StateInfo {
   name: string;
-  legacy?: boolean;
+  historical?: boolean;
 }
 
 export const STATE_CODES: Record<string, StateInfo> = {
@@ -9,10 +9,10 @@ export const STATE_CODES: Record<string, StateInfo> = {
   AR: { name: "Arunachal Pradesh" },
   AS: { name: "Assam" },
   BR: { name: "Bihar" },
-  CG: { name: "Chhattisgarh", legacy: true },
+  CG: { name: "Chhattisgarh", historical: true },
   CH: { name: "Chandigarh" },
   CT: { name: "Chhattisgarh" },
-  DD: { name: "Daman & Diu", legacy: true },
+  DD: { name: "Daman & Diu", historical: true },
   DL: { name: "Delhi" },
   DN: { name: "Dadra & Nagar Haveli and Daman & Diu" },
   GA: { name: "Goa" },
@@ -32,18 +32,18 @@ export const STATE_CODES: Record<string, StateInfo> = {
   MZ: { name: "Mizoram" },
   NL: { name: "Nagaland" },
   OD: { name: "Odisha" },
-  OR: { name: "Odisha", legacy: true },
+  OR: { name: "Odisha", historical: true },
   PB: { name: "Punjab" },
   PY: { name: "Puducherry" },
   RJ: { name: "Rajasthan" },
   SK: { name: "Sikkim" },
-  TG: { name: "Telangana", legacy: true },
+  TG: { name: "Telangana", historical: true },
   TN: { name: "Tamil Nadu" },
   TR: { name: "Tripura" },
   TS: { name: "Telangana" },
-  UA: { name: "Uttarakhand", legacy: true },
+  UA: { name: "Uttarakhand", historical: true },
   UP: { name: "Uttar Pradesh" },
-  UR: { name: "Uttarakhand", legacy: true },
+  UR: { name: "Uttarakhand", historical: true },
   UT: { name: "Uttarakhand" },
   WB: { name: "West Bengal" },
 };

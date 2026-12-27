@@ -28,7 +28,7 @@ export interface DecodedResult {
   listing: ListingStatus | null;
   stateCode: string | null;
   stateName: string | null;
-  stateIsLegacy: boolean;
+  stateIsHistorical: boolean;
   year: number | null;
   companyTypeCode: string | null;
   companyType: string | null;
@@ -87,7 +87,7 @@ export function decodeIdentifier(
     listing: null,
     stateCode: null,
     stateName: null,
-    stateIsLegacy: false,
+    stateIsHistorical: false,
     year: null,
     companyTypeCode: null,
     companyType: null,
@@ -104,18 +104,9 @@ export function decodeIdentifier(
 
   // 1. Valid LLPIN: AAA-1234 (listing status is not encoded / not applicable to LLPs)
   if (LLPIN_STRICT_REGEX.test(normalized)) {
-    if (normalized.endsWith("-0000")) {
-      return {
-        ...base,
-        formatValid: true,
-        semanticValid: false,
-        entity: "LLP",
-        listing: "Not applicable",
-        companyTypeCode: "LLP",
-        companyType: "Limited Liability Partnership",
-        errors: ["Invalid LLPIN number '0000' — serial number cannot be 0000"],
-      };
-    }
+    const warnings = normalized.endsWith("-0000")
+      ? ["Unusual all-zero LLPIN serial '0000' — verify against MCA registry"]
+      : [];
 
     return {
       ...base,
@@ -126,6 +117,7 @@ export function decodeIdentifier(
       listing: "Not applicable",
       companyTypeCode: "LLP",
       companyType: "Limited Liability Partnership",
+      warnings,
     };
   }
 
@@ -133,7 +125,10 @@ export function decodeIdentifier(
   if (LLPIN_NO_HYPHEN_REGEX.test(normalized)) {
     return {
       ...base,
+      formatValid: false,
+      semanticValid: false,
       entity: "LLP",
+      listing: "Not applicable",
       errors: [
         `Missing hyphen — LLPINs follow the format AAA-1234 (try ${normalized.slice(0, 3)}-${normalized.slice(3)})`,
       ],
@@ -144,6 +139,8 @@ export function decodeIdentifier(
   if (FCRN_REGEX.test(normalized)) {
     return {
       ...base,
+      formatValid: false,
+      semanticValid: false,
       errors: [
         "Looks like a Foreign Company Registration Number (FCRN), not a 21-character CIN or LLPIN",
       ],
@@ -153,6 +150,8 @@ export function decodeIdentifier(
   if (FLLPIN_REGEX.test(normalized)) {
     return {
       ...base,
+      formatValid: false,
+      semanticValid: false,
       errors: [
         "Looks like a Foreign LLP Identification Number (FLLPIN), not a domestic CIN or LLPIN",
       ],
@@ -182,7 +181,10 @@ export function decodeIdentifier(
 
     return {
       ...base,
+      formatValid: false,
+      semanticValid: false,
       entity: "LLP",
+      listing: "Not applicable",
       errors:
         errors.length > 0
           ? errors
@@ -254,7 +256,7 @@ export function decodeIdentifier(
   // Segment 3: 2-letter State / UT ROC code
   let validStateCode: string | null = null;
   let stateName: string | null = null;
-  let stateIsLegacy = false;
+  let stateIsHistorical = false;
   if (!/^[A-Z]{2}$/.test(stateCode)) {
     formatErrors.push(
       `Invalid state code '${stateCode}' (pos 7–8) — must be 2 letters`
@@ -263,11 +265,11 @@ export function decodeIdentifier(
     const stateInfo = STATE_CODES[stateCode];
     if (stateInfo) {
       validStateCode = stateCode;
-      stateIsLegacy = Boolean(stateInfo.legacy);
-      stateName = stateInfo.legacy
+      stateIsHistorical = Boolean(stateInfo.historical);
+      stateName = stateInfo.historical
         ? `${stateInfo.name} (historical code)`
         : stateInfo.name;
-      if (stateInfo.legacy) {
+      if (stateInfo.historical) {
         warnings.push(`Historical MCA state code '${stateCode}'`);
       }
     } else {
@@ -312,12 +314,13 @@ export function decodeIdentifier(
     formatErrors.push(
       `Invalid registration number '${regNumber}' (pos 16–21) — must be 6 digits`
     );
-  } else if (regNumber === "000000") {
-    semanticErrors.push(
-      "Invalid registration number '000000' (pos 16–21) — cannot be all zeros"
-    );
   } else {
     validRegNumber = regNumber;
+    if (regNumber === "000000") {
+      warnings.push(
+        "Unusual all-zero registration number '000000' — verify against MCA registry"
+      );
+    }
   }
 
   // Statutory domain cross-checks: OPC rules under the Companies Act, 2013 (effective 2014)
@@ -347,7 +350,7 @@ export function decodeIdentifier(
     listing,
     stateCode: validStateCode,
     stateName,
-    stateIsLegacy,
+    stateIsHistorical,
     year,
     companyTypeCode: validTypeCode,
     companyType,

@@ -56,21 +56,21 @@ describe("decodeIdentifier — valid CINs", () => {
     }
   });
 
-  it("supports legacy state codes and labels them clearly", () => {
+  it("supports historical state codes and labels them with warnings", () => {
     const orRes = decodeIdentifier("U17110OR2005PTC001234", 1, false, 2026);
     expect(orRes.valid).toBe(true);
-    expect(orRes.stateIsLegacy).toBe(true);
+    expect(orRes.stateIsHistorical).toBe(true);
     expect(orRes.stateName).toBe("Odisha (historical code)");
     expect(orRes.warnings.length).toBeGreaterThan(0);
 
     const tgRes = decodeIdentifier("U72200TG2016PTC109876", 1, false, 2026);
     expect(tgRes.valid).toBe(true);
-    expect(tgRes.stateIsLegacy).toBe(true);
+    expect(tgRes.stateIsHistorical).toBe(true);
     expect(tgRes.stateName).toBe("Telangana (historical code)");
 
     const utRes = decodeIdentifier("U45201UT2019PLC004321", 1, false, 2026);
     expect(utRes.valid).toBe(true);
-    expect(utRes.stateIsLegacy).toBe(false);
+    expect(utRes.stateIsHistorical).toBe(false);
     expect(utRes.stateName).toBe("Uttarakhand");
   });
 });
@@ -111,20 +111,32 @@ describe("decodeIdentifier — valid & invalid LLPINs", () => {
     expect(results[1].normalized).toBe("AAA-1234");
   });
 
-  it("flags an LLPIN missing its hyphen with a helpful suggestion", () => {
+  it("flags an LLPIN missing its hyphen with consistent validation fields", () => {
     const res = decodeIdentifier("AAB5678", 1, false, 2026);
     expect(res.valid).toBe(false);
+    expect(res.formatValid).toBe(false);
+    expect(res.semanticValid).toBe(false);
+    expect(res.entity).toBe("LLP");
+    expect(res.listing).toBe("Not applicable");
     expect(res.errors[0]).toContain("Missing hyphen");
     expect(res.errors[0]).toContain("AAB-5678");
   });
 
-  it("pinpoints bad prefix or suffix in a hyphenated LLPIN", () => {
+  it("pinpoints bad prefix or suffix in a hyphenated LLPIN with consistent fields", () => {
     const badPrefix = decodeIdentifier("A1B-1234", 1, false, 2026);
     expect(badPrefix.valid).toBe(false);
+    expect(badPrefix.formatValid).toBe(false);
+    expect(badPrefix.semanticValid).toBe(false);
+    expect(badPrefix.entity).toBe("LLP");
+    expect(badPrefix.listing).toBe("Not applicable");
     expect(badPrefix.errors[0]).toContain("prefix");
 
     const badSuffix = decodeIdentifier("AAA-12AB", 1, false, 2026);
     expect(badSuffix.valid).toBe(false);
+    expect(badSuffix.formatValid).toBe(false);
+    expect(badSuffix.semanticValid).toBe(false);
+    expect(badSuffix.entity).toBe("LLP");
+    expect(badSuffix.listing).toBe("Not applicable");
     expect(badSuffix.errors[0]).toContain("number");
   });
 });
@@ -161,7 +173,7 @@ describe("decodeIdentifier — invalid CINs", () => {
     expect(res.errors[0]).toContain("1850");
   });
 
-  it("enforces MCA business rules for OPC and all-zero registration numbers", () => {
+  it("enforces statutory OPC rules and warns on unusual all-zero serials without rejecting them", () => {
     const listedOpc = decodeIdentifier("L74999KA2021OPC145678", 1, false, 2026);
     expect(listedOpc.valid).toBe(false);
     expect(listedOpc.formatValid).toBe(true);
@@ -170,24 +182,37 @@ describe("decodeIdentifier — invalid CINs", () => {
 
     const pre2014Opc = decodeIdentifier("U74999KA2010OPC145678", 1, false, 2026);
     expect(pre2014Opc.valid).toBe(false);
+    expect(pre2014Opc.formatValid).toBe(true);
+    expect(pre2014Opc.semanticValid).toBe(false);
     expect(pre2014Opc.errors[0]).toContain("2014");
 
     const zeroCin = decodeIdentifier("U72900MH2020PTC000000", 1, false, 2026);
-    expect(zeroCin.valid).toBe(false);
-    expect(zeroCin.errors[0]).toContain("all zeros");
+    expect(zeroCin.valid).toBe(true);
+    expect(zeroCin.formatValid).toBe(true);
+    expect(zeroCin.semanticValid).toBe(true);
+    expect(zeroCin.warnings[0]).toContain("000000");
 
     const zeroLlpin = decodeIdentifier("AAA-0000", 1, false, 2026);
-    expect(zeroLlpin.valid).toBe(false);
-    expect(zeroLlpin.errors[0]).toContain("0000");
+    expect(zeroLlpin.valid).toBe(true);
+    expect(zeroLlpin.formatValid).toBe(true);
+    expect(zeroLlpin.semanticValid).toBe(true);
+    expect(zeroLlpin.listing).toBe("Not applicable");
+    expect(zeroLlpin.warnings[0]).toContain("0000");
   });
 
-  it("recognizes FCRN and FLLPIN with targeted hints", () => {
+  it("recognizes FCRN and FLLPIN with targeted hints and consistent fields", () => {
     const fcrn = decodeIdentifier("F01234", 1, false, 2026);
     expect(fcrn.valid).toBe(false);
+    expect(fcrn.formatValid).toBe(false);
+    expect(fcrn.semanticValid).toBe(false);
+    expect(fcrn.entity).toBeNull();
     expect(fcrn.errors[0]).toContain("FCRN");
 
     const fllpin = decodeIdentifier("F0123", 1, false, 2026);
     expect(fllpin.valid).toBe(false);
+    expect(fllpin.formatValid).toBe(false);
+    expect(fllpin.semanticValid).toBe(false);
+    expect(fllpin.entity).toBeNull();
     expect(fllpin.errors[0]).toContain("FLLPIN");
   });
 });
