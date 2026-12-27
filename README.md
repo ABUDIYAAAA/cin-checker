@@ -6,8 +6,8 @@ Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for st
 
 ## Submission Links
 
-- **Live Application**: *(Add deployed Vercel URL here)*
-- **AI Conversations**: *(Add `ai-chats/` folder or links here)*
+- **Live Application**: [Live View](https://cin-checker-pi.vercel.app)
+- **AI Conversations**: [ai-chats/](./ai-chats/)
 - **5-Minute Demo Video**: *(Add demo video link here)*
 
 ## Validation Scope & Sources
