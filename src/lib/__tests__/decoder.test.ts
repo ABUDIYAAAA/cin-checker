@@ -24,13 +24,31 @@ describe("decodeIdentifier — valid CINs", () => {
     expect(res.errors).toEqual([]);
   });
 
-  it("normalizes lowercase and surrounding whitespace", () => {
+  it("normalizes lowercase, internal PDF spaces, and trailing punctuation", () => {
     const res = decodeIdentifier("  u72900dl2015ptc282123  ", 1, false, 2026);
     expect(res.valid).toBe(true);
     expect(res.normalized).toBe("U72900DL2015PTC282123");
     expect(res.listing).toBe("Unlisted");
     expect(res.stateName).toBe("Delhi");
     expect(res.companyType).toBe("Private Limited Company");
+
+    const pdfSpaced = decodeIdentifier(
+      "U 17110 MH 1973 PTC 019786",
+      1,
+      false,
+      2026
+    );
+    expect(pdfSpaced.valid).toBe(true);
+    expect(pdfSpaced.normalized).toBe("U17110MH1973PTC019786");
+
+    const trailingDot = decodeIdentifier(
+      "L17110MH1973PLC019786.",
+      1,
+      false,
+      2026
+    );
+    expect(trailingDot.valid).toBe(true);
+    expect(trailingDot.normalized).toBe("L17110MH1973PLC019786");
   });
 
   it("supports all 12 official MCA company ownership codes", () => {
@@ -245,18 +263,22 @@ describe("decodeBatch — bulk parsing, duplicates, headers, performance", () =>
     expect(results[2].isDuplicate).toBe(true);
   });
 
-  it("extracts the CIN/LLPIN column cleanly from multi-column CSV exports", () => {
+  it("extracts the CIN/LLPIN column cleanly from multi-column CSV exports and flags blank cells", () => {
     const multiColCsv = [
-      'Company Name,CIN,Status',
+      "Company Name,CIN,Status",
       '"Reliance Industries, Ltd.",L17110MH1973PLC019786,Active',
+      '"Missing CIN Pvt Ltd",,Active',
       '"Sample Advisory LLP",AAA-1234,Active',
     ].join("\n");
 
     const { results, summary } = decodeBatch(multiColCsv, 2026);
-    expect(summary.total).toBe(2);
+    expect(summary.total).toBe(3);
     expect(summary.valid).toBe(2);
+    expect(summary.invalid).toBe(1);
     expect(results[0].normalized).toBe("L17110MH1973PLC019786");
-    expect(results[1].normalized).toBe("AAA-1234");
+    expect(results[1].valid).toBe(false);
+    expect(results[1].errors[0]).toContain("Blank CIN/LLPIN cell on line 3");
+    expect(results[2].normalized).toBe("AAA-1234");
   });
 
   it("extracts identifiers from headerless multi-column rows containing company names", () => {

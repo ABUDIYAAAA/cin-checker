@@ -63,6 +63,8 @@ function normalizeToken(raw: string): string {
     .replace(/[\uFEFF\u200B-\u200D]/g, "")
     .replace(/[\u2010-\u2015\u2212]/g, "-")
     .trim()
+    .replace(/^[.,:;()[\]]+|[.,:;()[\]]+$/g, "")
+    .replace(/\s+/g, "")
     .toUpperCase();
 }
 
@@ -407,7 +409,17 @@ export function decodeBatch(
     let tokens: string[];
     if (detectedIdColumn !== null && cells.length > 1) {
       const cell = cells[detectedIdColumn] ?? "";
-      tokens = cell ? [cell] : [];
+      if (!cell.trim()) {
+        if (cells.some(Boolean)) {
+          results.push({
+            ...decodeIdentifier("", i + 1, false, currentYear),
+            normalized: `(blank — line ${i + 1})`,
+            errors: [`Blank CIN/LLPIN cell on line ${i + 1}`],
+          });
+        }
+        continue;
+      }
+      tokens = [cell];
     } else if (cells.length > 1) {
       const nonEmpty = cells.filter(Boolean);
       const idMatches = nonEmpty.filter(looksLikeIdentifierToken);
