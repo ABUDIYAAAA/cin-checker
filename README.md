@@ -12,7 +12,7 @@ Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for st
 
 ## How this was built
 
-Built with Antigravity (Gemini) as the coding agent, then reviewed and refined file by file. Antigravity keeps conversations in local SQLite blobs with no built-in export, so the commit history is the primary record; a best-effort dump written using the agent is included in [ai-chats/antigravity.md](./ai-chats/antigravity.md) (alongside other AI chats in [ai-chats/](./ai-chats/)).
+Built with Antigravity (Gemini) as the coding agent, then reviewed and refined file by file. The full raw session transcript is included in [ai-chats/transcript_full.jsonl](./ai-chats/transcript_full.jsonl), and a script-formatted Markdown version is in [ai-chats/antigravity.md](./ai-chats/antigravity.md) (alongside additional AI review chats in [ai-chats/](./ai-chats/)).
 
 ## Validation Scope & Sources
 
