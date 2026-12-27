@@ -267,11 +267,8 @@ export function decodeIdentifier(
       validStateCode = stateCode;
       stateIsHistorical = Boolean(stateInfo.historical);
       stateName = stateInfo.historical
-        ? `${stateInfo.name} (historical code)`
+        ? `${stateInfo.name} (legacy code, still valid)`
         : stateInfo.name;
-      if (stateInfo.historical) {
-        warnings.push(`Historical MCA state code '${stateCode}'`);
-      }
     } else {
       semanticErrors.push(`Unknown state code '${stateCode}' (pos 7–8)`);
     }

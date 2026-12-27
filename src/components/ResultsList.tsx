@@ -364,6 +364,17 @@ export function ResultsList({
                           )}
                         </td>
                       </tr>
+                      {row.warnings.length > 0 && (
+                        <tr className="bg-[#FFFBEB]/70">
+                          <td
+                            colSpan={8}
+                            className="px-3 py-2 text-xs text-[#92400E]"
+                          >
+                            <span className="font-medium">Note:</span>{" "}
+                            {row.warnings.join(" · ")}
+                          </td>
+                        </tr>
+                      )}
                       {isExpanded && (
                         <tr className="bg-[#FAFAFB]">
                           <td colSpan={8} className="px-3 py-1">
@@ -452,6 +463,13 @@ export function ResultsList({
                     <div className="mt-2 rounded-lg bg-[#FAFAFB] px-3">
                       <CinBreakdown row={row} />
                     </div>
+                  )}
+
+                  {row.warnings.length > 0 && (
+                    <p className="mt-2 rounded bg-[#FFFBEB] px-2.5 py-1.5 text-xs leading-relaxed text-[#92400E]">
+                      <span className="font-medium">Note:</span>{" "}
+                      {row.warnings.join(" · ")}
+                    </p>
                   )}
 
                   <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">

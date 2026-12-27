@@ -192,8 +192,9 @@ test.describe("CIN & LLPIN Checker E2E", () => {
       "doesn't look like plain text or CSV"
     );
 
-    // UTF-8 BOM + Word en-dash LLPIN should decode cleanly
-    const bomCsv = "\uFEFFCIN\nL17110MH1973PLC019786\nAAA\u20131234";
+    // UTF-8 BOM + Word en-dash LLPIN + zero-serial warning + historical state code
+    const bomCsv =
+      "\uFEFFCIN\nU17110OR2005PTC001234\nAAA\u20131234\nAAA-0000";
     await fileInput.setInputFiles({
       name: "tally-export.csv",
       mimeType: "text/csv",
@@ -201,9 +202,13 @@ test.describe("CIN & LLPIN Checker E2E", () => {
     });
 
     const results = page.getByRole("region", { name: "Decoded results" });
-    await expect(results).toContainText("2 checked");
-    await expect(results).toContainText("2 valid");
+    await expect(results).toContainText("3 checked");
+    await expect(results).toContainText("3 valid");
+    await expect(results).toContainText("Odisha (legacy code, still valid)");
     await expect(results).toContainText("AAA-1234");
+    await expect(results).toContainText(
+      "Unusual all-zero LLPIN serial '0000'"
+    );
   });
 
   test("passes WCAG 2.0/2.1 AA accessibility checks with zero console errors", async ({

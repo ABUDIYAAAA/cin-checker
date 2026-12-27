@@ -56,17 +56,18 @@ describe("decodeIdentifier — valid CINs", () => {
     }
   });
 
-  it("supports historical state codes and labels them with warnings", () => {
+  it("supports historical state codes neutrally without triggering warnings", () => {
     const orRes = decodeIdentifier("U17110OR2005PTC001234", 1, false, 2026);
     expect(orRes.valid).toBe(true);
     expect(orRes.stateIsHistorical).toBe(true);
-    expect(orRes.stateName).toBe("Odisha (historical code)");
-    expect(orRes.warnings.length).toBeGreaterThan(0);
+    expect(orRes.stateName).toBe("Odisha (legacy code, still valid)");
+    expect(orRes.warnings).toEqual([]);
 
     const tgRes = decodeIdentifier("U72200TG2016PTC109876", 1, false, 2026);
     expect(tgRes.valid).toBe(true);
     expect(tgRes.stateIsHistorical).toBe(true);
-    expect(tgRes.stateName).toBe("Telangana (historical code)");
+    expect(tgRes.stateName).toBe("Telangana (legacy code, still valid)");
+    expect(tgRes.warnings).toEqual([]);
 
     const utRes = decodeIdentifier("U45201UT2019PLC004321", 1, false, 2026);
     expect(utRes.valid).toBe(true);
