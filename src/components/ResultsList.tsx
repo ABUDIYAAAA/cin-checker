@@ -1,12 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import {
-  BatchSummary,
-  DecodedResult,
-  resultsToCsv,
-  resultsToTsv,
-} from "@/lib/decoder";
+import { Fragment, useMemo, useState } from "react";
+import { BatchSummary, DecodedResult } from "@/lib/decoder";
+import { resultsToCsv, resultsToTsv } from "@/lib/csv";
 
 type FilterMode = "all" | "valid" | "invalid";
 
@@ -18,6 +14,40 @@ interface ResultsListProps {
 
 const PAGE_SIZE = 50;
 
+function CinBreakdown({ row }: { row: DecodedResult }) {
+  if (!row.valid || row.entity !== "Company" || row.normalized.length !== 21) {
+    return null;
+  }
+
+  const segments = [
+    { code: row.normalized[0], label: row.listing ?? "Listing" },
+    {
+      code: row.normalized.slice(1, 6),
+      label: row.industryLabel ? `NIC · ${row.industryLabel}` : "NIC Code",
+    },
+    { code: row.normalized.slice(6, 8), label: row.stateName ?? "State" },
+    { code: row.normalized.slice(8, 12), label: "Incorporated" },
+    { code: row.normalized.slice(12, 15), label: row.companyType ?? "Type" },
+    { code: row.normalized.slice(15, 21), label: "ROC Reg. No." },
+  ];
+
+  return (
+    <div
+      aria-label={`Segment breakdown for ${row.normalized}`}
+      className="flex flex-wrap items-baseline gap-x-5 gap-y-2 py-2.5 text-xs"
+    >
+      {segments.map((seg, i) => (
+        <div key={i} className="flex items-baseline gap-1.5">
+          <span className="font-mono font-medium text-[#8B54A4]">
+            {seg.code}
+          </span>
+          <span className="text-[#4B5563]">{seg.label}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function ResultsList({
   results,
   summary,
@@ -27,6 +57,7 @@ export function ResultsList({
   const [page, setPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     if (filter === "valid") return results.filter((r) => r.valid);
@@ -47,6 +78,7 @@ export function ResultsList({
     setFilter(next);
     setPage(1);
     setShowAll(false);
+    setExpandedRowKey(null);
   };
 
   const handleCopy = async () => {
@@ -183,122 +215,209 @@ export function ResultsList({
               <thead>
                 <tr className="border-b border-[#E5E7EB] text-xs font-medium tracking-wide text-[#6B7280] uppercase">
                   <th className="py-3 pr-4 font-medium">Identifier</th>
-                  <th className="px-3 py-3 font-medium">Entity</th>
-                  <th className="px-3 py-3 font-medium">Listing</th>
-                  <th className="px-3 py-3 font-medium">State</th>
-                  <th className="px-3 py-3 font-medium">Year</th>
-                  <th className="px-3 py-3 font-medium">Type</th>
-                  <th className="py-3 pl-3 font-medium">Industry (NIC)</th>
+                  <th className="px-2.5 py-3 font-medium">Entity</th>
+                  <th className="px-2.5 py-3 font-medium">Listing</th>
+                  <th className="px-2.5 py-3 font-medium">State</th>
+                  <th className="px-2.5 py-3 font-medium">Year</th>
+                  <th className="px-2.5 py-3 font-medium">Type</th>
+                  <th className="px-2.5 py-3 font-medium">Industry (NIC)</th>
+                  <th className="py-3 pl-2.5 font-medium">Reg. No.</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#F3F4F6]">
-                {visibleRows.map((row, idx) =>
-                  row.valid ? (
-                    <tr
-                      key={`${row.lineNumber}-${row.normalized}-${idx}`}
-                      className="transition-colors hover:bg-[#FAFAFB]"
-                    >
-                      <td className="py-3.5 pr-4 align-top font-mono text-[13px] text-[#181C2E] whitespace-nowrap">
-                        {row.normalized}
-                        {row.isDuplicate && (
-                          <span className="ml-2 font-sans text-xs text-[#6B7280]">
-                            duplicate
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3 py-3.5 align-top text-[#181C2E] whitespace-nowrap">
-                        {row.entity}
-                      </td>
-                      <td className="px-3 py-3.5 align-top text-[#4B5563] whitespace-nowrap">
-                        {row.listing}
-                      </td>
-                      <td className="px-3 py-3.5 align-top text-[#4B5563]">
-                        {row.stateName ?? "—"}
-                      </td>
-                      <td className="px-3 py-3.5 align-top tabular-nums text-[#4B5563] whitespace-nowrap">
-                        {row.year ?? "—"}
-                      </td>
-                      <td className="px-3 py-3.5 align-top text-[#181C2E]">
-                        {row.companyType}
-                      </td>
-                      <td className="py-3.5 pl-3 align-top text-[#4B5563]">
-                        {row.industryCode ? (
-                          <>
-                            <span className="font-mono text-[13px] text-[#181C2E]">
-                              {row.industryCode}
+                {visibleRows.map((row, idx) => {
+                  const rowKey = `${row.lineNumber}-${row.normalized}-${idx}`;
+                  const isCin = row.valid && row.entity === "Company";
+                  const isExpanded = expandedRowKey === rowKey;
+
+                  if (!row.valid) {
+                    return (
+                      <tr key={rowKey} className="bg-[#FEF2F2]/70">
+                        <td className="py-3.5 pr-4 pl-2 align-top font-mono text-[13px] text-[#991B1B] whitespace-nowrap">
+                          {row.normalized}
+                          {row.isDuplicate && (
+                            <span className="ml-2 font-sans text-xs text-[#B91C1C]">
+                              duplicate
                             </span>
-                            {row.industryLabel && (
-                              <span className="text-[#6B7280]">
-                                {" "}
-                                &middot; {row.industryLabel}
+                          )}
+                        </td>
+                        <td
+                          colSpan={7}
+                          className="px-2.5 py-3.5 align-top text-sm text-[#B91C1C]"
+                        >
+                          {row.errors.length === 1 ? (
+                            <>
+                              <span className="font-medium">Invalid:</span>{" "}
+                              {row.errors[0]}
+                            </>
+                          ) : (
+                            <div className="space-y-1">
+                              <p className="font-medium">
+                                Invalid ({row.errors.length} issues):
+                              </p>
+                              <ul className="list-disc space-y-0.5 pl-4">
+                                {row.errors.map((err, errIdx) => (
+                                  <li key={errIdx}>{err}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  }
+
+                  return (
+                    <Fragment key={rowKey}>
+                      <tr className="transition-colors hover:bg-[#FAFAFB]">
+                        <td className="py-3.5 pr-4 align-top font-mono text-[13px] text-[#181C2E] whitespace-nowrap">
+                          {isCin ? (
+                            <button
+                              type="button"
+                              aria-expanded={isExpanded}
+                              onClick={() =>
+                                setExpandedRowKey(isExpanded ? null : rowKey)
+                              }
+                              title="Click to inspect 6 CIN segments"
+                              className="cursor-pointer text-left underline-offset-4 hover:text-[#8B54A4] hover:underline"
+                            >
+                              {row.normalized}
+                            </button>
+                          ) : (
+                            row.normalized
+                          )}
+                          {row.isDuplicate && (
+                            <span className="ml-2 font-sans text-xs text-[#6B7280]">
+                              duplicate
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-2.5 py-3.5 align-top text-[#181C2E] whitespace-nowrap">
+                          {row.entity}
+                        </td>
+                        <td className="px-2.5 py-3.5 align-top text-[#4B5563] whitespace-nowrap">
+                          {row.listing}
+                        </td>
+                        <td className="px-2.5 py-3.5 align-top text-[#4B5563]">
+                          {row.stateName ?? "—"}
+                        </td>
+                        <td className="px-2.5 py-3.5 align-top tabular-nums text-[#4B5563] whitespace-nowrap">
+                          {row.year ?? "—"}
+                        </td>
+                        <td className="px-2.5 py-3.5 align-top text-[#181C2E]">
+                          {row.companyType}
+                        </td>
+                        <td className="px-2.5 py-3.5 align-top text-[#4B5563]">
+                          {row.industryCode ? (
+                            <>
+                              <span className="font-mono text-[13px] text-[#181C2E]">
+                                {row.industryCode}
                               </span>
-                            )}
-                          </>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                    </tr>
-                  ) : (
-                    <tr
-                      key={`${row.lineNumber}-${row.normalized}-${idx}`}
-                      className="bg-[#FEF2F2]/70"
-                    >
-                      <td className="py-3.5 pr-4 pl-2 align-top font-mono text-[13px] text-[#991B1B] whitespace-nowrap">
-                        {row.normalized}
-                        {row.isDuplicate && (
-                          <span className="ml-2 font-sans text-xs text-[#B91C1C]/70">
-                            duplicate
-                          </span>
-                        )}
-                      </td>
-                      <td
-                        colSpan={6}
-                        className="px-3 py-3.5 align-top text-sm text-[#B91C1C]"
-                      >
-                        {row.errors.length === 1 ? (
-                          <>
-                            <span className="font-medium">Invalid:</span>{" "}
-                            {row.errors[0]}
-                          </>
-                        ) : (
-                          <div className="space-y-1">
-                            <p className="font-medium">
-                              Invalid ({row.errors.length} issues):
-                            </p>
-                            <ul className="list-disc space-y-0.5 pl-4">
-                              {row.errors.map((err, errIdx) => (
-                                <li key={errIdx}>{err}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                )}
+                              {row.industryLabel && (
+                                <span className="text-[#6B7280]">
+                                  {" "}
+                                  &middot; {row.industryLabel}
+                                </span>
+                              )}
+                            </>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="py-3.5 pl-2.5 align-top font-mono text-[13px] text-[#4B5563] whitespace-nowrap">
+                          {row.registrationNumber ?? "—"}
+                        </td>
+                      </tr>
+                      {isExpanded && (
+                        <tr className="bg-[#FAFAFB]">
+                          <td colSpan={8} className="px-3 py-1">
+                            <CinBreakdown row={row} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>
 
           {/* Mobile stacked list */}
           <div className="divide-y divide-[#E5E7EB] md:hidden">
-            {visibleRows.map((row, idx) =>
-              row.valid ? (
-                <div
-                  key={`${row.lineNumber}-${row.normalized}-${idx}`}
-                  className="py-4"
-                >
+            {visibleRows.map((row, idx) => {
+              const rowKey = `${row.lineNumber}-${row.normalized}-${idx}`;
+              const isCin = row.valid && row.entity === "Company";
+              const isExpanded = expandedRowKey === rowKey;
+
+              if (!row.valid) {
+                return (
+                  <div
+                    key={rowKey}
+                    className="-mx-4 bg-[#FEF2F2]/70 px-4 py-4"
+                  >
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="break-all font-mono text-sm font-medium text-[#991B1B]">
+                        {row.normalized}
+                      </p>
+                      {row.isDuplicate && (
+                        <span className="shrink-0 text-xs text-[#B91C1C]">
+                          duplicate
+                        </span>
+                      )}
+                    </div>
+                    {row.errors.length === 1 ? (
+                      <p className="mt-1.5 text-xs leading-relaxed text-[#B91C1C]">
+                        <span className="font-medium">Invalid:</span>{" "}
+                        {row.errors[0]}
+                      </p>
+                    ) : (
+                      <div className="mt-1.5 space-y-1 text-xs leading-relaxed text-[#B91C1C]">
+                        <p className="font-medium">
+                          Invalid ({row.errors.length} issues):
+                        </p>
+                        <ul className="list-disc space-y-0.5 pl-4">
+                          {row.errors.map((err, errIdx) => (
+                            <li key={errIdx}>{err}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                );
+              }
+
+              return (
+                <div key={rowKey} className="py-4">
                   <div className="flex items-baseline justify-between gap-2">
-                    <p className="break-all font-mono text-sm font-medium text-[#181C2E]">
-                      {row.normalized}
-                    </p>
+                    {isCin ? (
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setExpandedRowKey(isExpanded ? null : rowKey)
+                        }
+                        className="cursor-pointer break-all text-left font-mono text-sm font-medium text-[#181C2E] underline-offset-4 hover:text-[#8B54A4] hover:underline"
+                      >
+                        {row.normalized}
+                      </button>
+                    ) : (
+                      <p className="break-all font-mono text-sm font-medium text-[#181C2E]">
+                        {row.normalized}
+                      </p>
+                    )}
                     {row.isDuplicate && (
                       <span className="shrink-0 text-xs text-[#6B7280]">
                         duplicate
                       </span>
                     )}
                   </div>
+
+                  {isExpanded && (
+                    <div className="mt-2 rounded-lg bg-[#FAFAFB] px-3">
+                      <CinBreakdown row={row} />
+                    </div>
+                  )}
+
                   <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
                     <div>
                       <dt className="text-[#6B7280]">Entity</dt>
@@ -340,43 +459,18 @@ export function ResultsList({
                         </dd>
                       </div>
                     )}
+                    {row.registrationNumber && (
+                      <div>
+                        <dt className="text-[#6B7280]">Reg. No.</dt>
+                        <dd className="mt-0.5 font-mono text-[#181C2E]">
+                          {row.registrationNumber}
+                        </dd>
+                      </div>
+                    )}
                   </dl>
                 </div>
-              ) : (
-                <div
-                  key={`${row.lineNumber}-${row.normalized}-${idx}`}
-                  className="-mx-4 bg-[#FEF2F2]/70 px-4 py-4"
-                >
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="break-all font-mono text-sm font-medium text-[#991B1B]">
-                      {row.normalized}
-                    </p>
-                    {row.isDuplicate && (
-                      <span className="shrink-0 text-xs text-[#B91C1C]/70">
-                        duplicate
-                      </span>
-                    )}
-                  </div>
-                  {row.errors.length === 1 ? (
-                    <p className="mt-1.5 text-xs leading-relaxed text-[#B91C1C]">
-                      <span className="font-medium">Invalid:</span>{" "}
-                      {row.errors[0]}
-                    </p>
-                  ) : (
-                    <div className="mt-1.5 space-y-1 text-xs leading-relaxed text-[#B91C1C]">
-                      <p className="font-medium">
-                        Invalid ({row.errors.length} issues):
-                      </p>
-                      <ul className="list-disc space-y-0.5 pl-4">
-                        {row.errors.map((err, errIdx) => (
-                          <li key={errIdx}>{err}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              )
-            )}
+              );
+            })}
           </div>
 
           {/* Pagination for long lists */}

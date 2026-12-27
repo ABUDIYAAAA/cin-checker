@@ -168,6 +168,16 @@ describe("decodeIdentifier — invalid CINs", () => {
     expect(zeroLlpin.valid).toBe(false);
     expect(zeroLlpin.errors[0]).toContain("0000");
   });
+
+  it("recognizes FCRN and FLLPIN with targeted hints", () => {
+    const fcrn = decodeIdentifier("F01234", 1, false, 2026);
+    expect(fcrn.valid).toBe(false);
+    expect(fcrn.errors[0]).toContain("FCRN");
+
+    const fllpin = decodeIdentifier("F0123", 1, false, 2026);
+    expect(fllpin.valid).toBe(false);
+    expect(fllpin.errors[0]).toContain("FLLPIN");
+  });
 });
 
 describe("decodeBatch — bulk parsing, duplicates, headers, performance", () => {

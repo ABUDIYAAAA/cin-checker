@@ -43,11 +43,20 @@ test.describe("CIN & LLPIN Checker E2E", () => {
     await expect(container).toContainText("L17110MH1973PLC019786");
     await expect(container).toContainText("Maharashtra");
     await expect(container).toContainText("Public Limited Company");
+    await expect(container).toContainText("019786");
     await expect(container).toContainText("AAA-1234");
     await expect(container).toContainText("Limited Liability Partnership");
     await expect(container).toContainText("Missing hyphen");
     await expect(container).toContainText("Unknown state code 'ZZ'");
     await expect(container).toContainText("20 characters");
+
+    // Clicking a valid CIN toggles its 6-segment breakdown
+    await container
+      .getByRole("button", { name: "L17110MH1973PLC019786" })
+      .click();
+    await expect(
+      container.getByLabel("Segment breakdown for L17110MH1973PLC019786")
+    ).toContainText("ROC Reg. No.");
 
     // Ensure no unintended horizontal page overflow on mobile or desktop
     const hasOverflow = await page.evaluate(

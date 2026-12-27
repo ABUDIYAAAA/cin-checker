@@ -30,7 +30,7 @@ export function FaqSection() {
   return (
     <section
       aria-labelledby="faq-heading"
-      className="mx-auto mt-20 w-full max-w-3xl border-t border-[#E5E7EB] pt-12 pb-20"
+      className="mx-auto mt-20 w-full max-w-5xl border-t border-[#E5E7EB] pt-12 pb-20"
     >
       <h2
         id="faq-heading"
@@ -46,7 +46,7 @@ export function FaqSection() {
               <span>{item.question}</span>
               <span
                 aria-hidden="true"
-                className="shrink-0 font-mono text-base text-[#9CA3AF] group-open:hidden"
+                className="shrink-0 font-mono text-base text-[#6B7280] group-open:hidden"
               >
                 +
               </span>
@@ -57,7 +57,7 @@ export function FaqSection() {
                 &minus;
               </span>
             </summary>
-            <p className="mt-2.5 pr-6 text-sm leading-relaxed text-[#4B5563]">
+            <p className="mt-2.5 max-w-3xl pr-6 text-sm leading-relaxed text-[#4B5563]">
               {item.answer}
             </p>
           </details>

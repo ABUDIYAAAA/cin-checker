@@ -83,7 +83,7 @@ export function InputBox({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl">
+    <div className="mx-auto w-full max-w-5xl">
       <div
         onDragOver={(e) => {
           e.preventDefault();

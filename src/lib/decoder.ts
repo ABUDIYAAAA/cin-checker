@@ -1,9 +1,12 @@
+import { splitDelimitedLine } from "./csv";
 import {
   COMPANY_TYPES,
   HEADER_TOKENS,
   NIC_DIVISIONS,
   STATE_CODES,
 } from "./lookups";
+
+export { resultsToCsv, resultsToTsv } from "./csv";
 
 export type EntityKind = "Company" | "LLP";
 export type ListingStatus = "Listed" | "Unlisted";
@@ -39,9 +42,19 @@ export interface BatchSummary {
 const MIN_YEAR = 1850;
 const LLPIN_STRICT_REGEX = /^[A-Z]{3}-\d{4}$/;
 const LLPIN_NO_HYPHEN_REGEX = /^[A-Z]{3}\d{4}$/;
+const FCRN_REGEX = /^F\d{5}$/;
+const FLLPIN_REGEX = /^F\d{4}$/;
 
 function getCurrentYear(): number {
   return new Date().getFullYear();
+}
+
+function normalizeToken(raw: string): string {
+  return raw
+    .replace(/[\uFEFF\u200B-\u200D]/g, "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .trim()
+    .toUpperCase();
 }
 
 export function decodeIdentifier(
@@ -50,11 +63,7 @@ export function decodeIdentifier(
   isDuplicate = false,
   currentYear = getCurrentYear()
 ): DecodedResult {
-  const normalized = rawToken
-    .replace(/[\uFEFF\u200B-\u200D]/g, "")
-    .replace(/[\u2010-\u2015\u2212]/g, "-")
-    .trim()
-    .toUpperCase();
+  const normalized = normalizeToken(rawToken);
 
   const base: DecodedResult = {
     lineNumber,
@@ -110,7 +119,26 @@ export function decodeIdentifier(
     };
   }
 
-  // 3. Looks like a hyphenated LLPIN attempt (length 7-9 with hyphen)
+  // 3. Recognize Foreign Company (FCRN) & Foreign LLP (FLLPIN) numbers with targeted hints
+  if (FCRN_REGEX.test(normalized)) {
+    return {
+      ...base,
+      errors: [
+        "Looks like a Foreign Company Registration Number (FCRN), not a 21-character CIN or LLPIN",
+      ],
+    };
+  }
+
+  if (FLLPIN_REGEX.test(normalized)) {
+    return {
+      ...base,
+      errors: [
+        "Looks like a Foreign LLP Identification Number (FLLPIN), not a domestic CIN or LLPIN",
+      ],
+    };
+  }
+
+  // 4. Looks like a hyphenated LLPIN attempt (length <= 10 with hyphen)
   if (normalized.includes("-") && normalized.length <= 10) {
     const parts = normalized.split("-");
     const errors: string[] = [];
@@ -141,7 +169,7 @@ export function decodeIdentifier(
     };
   }
 
-  // 4. CIN check (must be 21 characters)
+  // 5. CIN check (must be 21 characters)
   if (normalized.length !== 21) {
     if (normalized.length < 12) {
       return {
@@ -278,55 +306,14 @@ export function decodeIdentifier(
   };
 }
 
-/**
- * Splits a single CSV/TSV/semicolon line while respecting double-quoted fields.
- */
-function splitDelimitedLine(line: string): string[] {
-  const delimiter = line.includes("\t")
-    ? "\t"
-    : line.includes(";") && !line.includes(",")
-      ? ";"
-      : ",";
-
-  if (!line.includes(delimiter)) {
-    return [line.replace(/^["']|["']$/g, "").trim()].filter(Boolean);
-  }
-
-  const cells: string[] = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuotes && line[i + 1] === '"') {
-        current += '"';
-        i++;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (ch === delimiter && !inQuotes) {
-      cells.push(current.trim());
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-  cells.push(current.trim());
-
-  return cells.map((c) => c.replace(/^["']|["']$/g, "").trim());
-}
-
 function looksLikeIdentifierToken(cell: string): boolean {
-  const cleaned = cell
-    .replace(/[\uFEFF\u200B-\u200D]/g, "")
-    .replace(/[\u2010-\u2015\u2212]/g, "-")
-    .trim()
-    .toUpperCase();
+  const cleaned = normalizeToken(cell);
   return (
     cleaned.length === 21 ||
     LLPIN_STRICT_REGEX.test(cleaned) ||
-    LLPIN_NO_HYPHEN_REGEX.test(cleaned)
+    LLPIN_NO_HYPHEN_REGEX.test(cleaned) ||
+    FCRN_REGEX.test(cleaned) ||
+    FLLPIN_REGEX.test(cleaned)
   );
 }
 
@@ -372,19 +359,13 @@ export function decodeBatch(
       const nonEmpty = cells.filter(Boolean);
       const idMatches = nonEmpty.filter(looksLikeIdentifierToken);
       const hasProseCell = nonEmpty.some((c) => /\s/.test(c));
-      // If a multi-column row has prose (e.g., "Reliance Industries, L17110MH1973PLC019786")
-      // alongside an identifier, extract only the identifier column(s).
       tokens = idMatches.length > 0 && hasProseCell ? idMatches : nonEmpty;
     } else {
       tokens = cells.filter(Boolean);
     }
 
     for (const token of tokens) {
-      const upper = token
-        .replace(/[\uFEFF\u200B-\u200D]/g, "")
-        .replace(/[\u2010-\u2015\u2212]/g, "-")
-        .trim()
-        .toUpperCase();
+      const upper = normalizeToken(token);
       if (!upper) continue;
 
       const isDuplicate = seen.has(upper);
@@ -422,81 +403,4 @@ export function decodeBatch(
       duplicates,
     },
   };
-}
-
-function escapeCsvCell(value: string): string {
-  // Neutralize spreadsheet formula injection (=, +, -, @, tab, CR)
-  const safeValue = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  if (/[",\r\n]/.test(safeValue)) {
-    return `"${safeValue.replace(/"/g, '""')}"`;
-  }
-  return safeValue;
-}
-
-export function resultsToCsv(results: DecodedResult[]): string {
-  const header = [
-    "Identifier",
-    "Status",
-    "Entity",
-    "Listing",
-    "State",
-    "Year",
-    "Company Type",
-    "NIC Code",
-    "Industry",
-    "Registration No.",
-    "Error",
-  ];
-
-  const rows = results.map((r) => [
-    r.normalized,
-    r.valid ? "Valid" : "Invalid",
-    r.valid ? (r.entity ?? "") : "",
-    r.valid ? (r.listing ?? "") : "",
-    r.valid ? (r.stateName ?? "Not encoded") : "",
-    r.valid ? (r.year ? String(r.year) : "Not encoded") : "",
-    r.valid ? (r.companyType ?? "") : "",
-    r.valid ? (r.industryCode ?? "") : "",
-    r.valid ? (r.industryLabel ?? "") : "",
-    r.valid ? (r.registrationNumber ?? "") : "",
-    r.valid ? "" : r.errors.join("; "),
-  ]);
-
-  return [header, ...rows]
-    .map((row) => row.map(escapeCsvCell).join(","))
-    .join("\r\n");
-}
-
-export function resultsToTsv(results: DecodedResult[]): string {
-  const header = [
-    "Identifier",
-    "Status",
-    "Entity",
-    "Listing",
-    "State",
-    "Year",
-    "Company Type",
-    "Industry",
-    "Error",
-  ];
-
-  const rows = results.map((r) => [
-    r.normalized,
-    r.valid ? "Valid" : "Invalid",
-    r.valid ? (r.entity ?? "") : "",
-    r.valid ? (r.listing ?? "") : "",
-    r.valid ? (r.stateName ?? "Not encoded") : "",
-    r.valid ? (r.year ? String(r.year) : "Not encoded") : "",
-    r.valid ? (r.companyType ?? "") : "",
-    r.valid
-      ? r.industryCode
-        ? r.industryLabel
-          ? `${r.industryCode} — ${r.industryLabel}`
-          : r.industryCode
-        : "Not encoded"
-      : "",
-    r.valid ? "" : r.errors.join("; "),
-  ]);
-
-  return [header, ...rows].map((row) => row.join("\t")).join("\n");
 }

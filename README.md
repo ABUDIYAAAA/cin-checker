@@ -28,10 +28,11 @@ Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for st
 src/
 ├── lib/
 │   ├── lookups.ts          # Official MCA state codes, company types, NIC-2004 divisions
-│   ├── decoder.ts          # Pure TypeScript CIN/LLPIN validator, multi-column CSV parser, CSV/TSV exporter
+│   ├── csv.ts              # Quoted delimited-line splitter and RFC-4180 CSV/TSV exporters
+│   ├── decoder.ts          # Pure TypeScript CIN/LLPIN/FCRN validator & batch parser
 │   ├── sampleData.ts       # Curated valid & invalid sample dataset
 │   └── __tests__/
-│       └── decoder.test.ts # Vitest unit test suite (20 tests)
+│       └── decoder.test.ts # Vitest unit test suite (21 tests)
 ├── components/
 │   ├── InputBox.tsx        # Textarea card, file upload/drop, sample & clear actions
 │   ├── ResultsList.tsx     # Responsive desktop table & mobile stacked cards, filters, pagination, export
