@@ -13,11 +13,16 @@ type FilterMode = "all" | "valid" | "invalid";
 interface ResultsListProps {
   results: DecodedResult[];
   summary: BatchSummary;
+  isStale?: boolean;
 }
 
 const PAGE_SIZE = 50;
 
-export function ResultsList({ results, summary }: ResultsListProps) {
+export function ResultsList({
+  results,
+  summary,
+  isStale = false,
+}: ResultsListProps) {
   const [filter, setFilter] = useState<FilterMode>("all");
   const [page, setPage] = useState(1);
   const [showAll, setShowAll] = useState(false);
@@ -72,6 +77,13 @@ export function ResultsList({ results, summary }: ResultsListProps) {
       aria-label="Decoded results"
       className="mx-auto mt-10 w-full max-w-5xl"
     >
+      {isStale && (
+        <p className="mb-3 text-xs text-[#6B7280]">
+          Input changed since last check — click the submit button to update
+          results.
+        </p>
+      )}
+
       {/* Summary, filters, and export actions */}
       <div className="flex flex-col gap-3 border-b border-[#E5E7EB] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-2">
@@ -244,8 +256,23 @@ export function ResultsList({ results, summary }: ResultsListProps) {
                         colSpan={6}
                         className="px-3 py-3.5 align-top text-sm text-[#B91C1C]"
                       >
-                        <span className="font-medium">Invalid:</span>{" "}
-                        {row.errors.join("; ")}
+                        {row.errors.length === 1 ? (
+                          <>
+                            <span className="font-medium">Invalid:</span>{" "}
+                            {row.errors[0]}
+                          </>
+                        ) : (
+                          <div className="space-y-1">
+                            <p className="font-medium">
+                              Invalid ({row.errors.length} issues):
+                            </p>
+                            <ul className="list-disc space-y-0.5 pl-4">
+                              {row.errors.map((err, errIdx) => (
+                                <li key={errIdx}>{err}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   )
@@ -330,10 +357,23 @@ export function ResultsList({ results, summary }: ResultsListProps) {
                       </span>
                     )}
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#B91C1C]">
-                    <span className="font-medium">Invalid:</span>{" "}
-                    {row.errors.join("; ")}
-                  </p>
+                  {row.errors.length === 1 ? (
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#B91C1C]">
+                      <span className="font-medium">Invalid:</span>{" "}
+                      {row.errors[0]}
+                    </p>
+                  ) : (
+                    <div className="mt-1.5 space-y-1 text-xs leading-relaxed text-[#B91C1C]">
+                      <p className="font-medium">
+                        Invalid ({row.errors.length} issues):
+                      </p>
+                      <ul className="list-disc space-y-0.5 pl-4">
+                        {row.errors.map((err, errIdx) => (
+                          <li key={errIdx}>{err}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )
             )}

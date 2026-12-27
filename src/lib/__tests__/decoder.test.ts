@@ -150,6 +150,24 @@ describe("decodeIdentifier — invalid CINs", () => {
     expect(res.valid).toBe(false);
     expect(res.errors[0]).toContain("1850");
   });
+
+  it("enforces MCA business rules for OPC and all-zero registration numbers", () => {
+    const listedOpc = decodeIdentifier("L74999KA2021OPC145678", 1, false, 2026);
+    expect(listedOpc.valid).toBe(false);
+    expect(listedOpc.errors[0]).toContain("cannot be listed");
+
+    const pre2014Opc = decodeIdentifier("U74999KA2010OPC145678", 1, false, 2026);
+    expect(pre2014Opc.valid).toBe(false);
+    expect(pre2014Opc.errors[0]).toContain("2014");
+
+    const zeroCin = decodeIdentifier("U72900MH2020PTC000000", 1, false, 2026);
+    expect(zeroCin.valid).toBe(false);
+    expect(zeroCin.errors[0]).toContain("all zeros");
+
+    const zeroLlpin = decodeIdentifier("AAA-0000", 1, false, 2026);
+    expect(zeroLlpin.valid).toBe(false);
+    expect(zeroLlpin.errors[0]).toContain("0000");
+  });
 });
 
 describe("decodeBatch — bulk parsing, duplicates, headers, performance", () => {
@@ -179,12 +197,38 @@ describe("decodeBatch — bulk parsing, duplicates, headers, performance", () =>
     expect(results[2].isDuplicate).toBe(true);
   });
 
+  it("extracts the CIN/LLPIN column cleanly from multi-column CSV exports", () => {
+    const multiColCsv = [
+      'Company Name,CIN,Status',
+      '"Reliance Industries, Ltd.",L17110MH1973PLC019786,Active',
+      '"Sample Advisory LLP",AAA-1234,Active',
+    ].join("\n");
+
+    const { results, summary } = decodeBatch(multiColCsv, 2026);
+    expect(summary.total).toBe(2);
+    expect(summary.valid).toBe(2);
+    expect(results[0].normalized).toBe("L17110MH1973PLC019786");
+    expect(results[1].normalized).toBe("AAA-1234");
+  });
+
+  it("extracts identifiers from headerless multi-column rows containing company names", () => {
+    const raw = [
+      "Reliance Industries Ltd, L17110MH1973PLC019786",
+      "HDFC Bank Ltd\tL65920MH1994PLC080618",
+    ].join("\n");
+
+    const { summary } = decodeBatch(raw, 2026);
+    expect(summary.total).toBe(2);
+    expect(summary.valid).toBe(2);
+  });
+
   it("processes 5,000 lines quickly", () => {
-    const bigInput = Array.from({ length: 5000 }, (_, idx) =>
-      idx % 5 === 0
-        ? `AAA-${String(idx).padStart(4, "0").slice(-4)}`
-        : `U72900MH2020PTC${String(idx).padStart(6, "0")}`
-    ).join("\n");
+    const bigInput = Array.from({ length: 5000 }, (_, idx) => {
+      const n = idx + 1;
+      return idx % 5 === 0
+        ? `AAA-${String(n).padStart(4, "0").slice(-4)}`
+        : `U72900MH2020PTC${String(n).padStart(6, "0")}`;
+    }).join("\n");
 
     const start = performance.now();
     const { summary } = decodeBatch(bigInput, 2026);

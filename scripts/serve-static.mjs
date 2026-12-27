@@ -1,10 +1,16 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
+import { execSync } from "node:child_process";
 
 const OUT_DIR = path.resolve(process.cwd(), "out");
 const PORT = Number(process.env.PORT || 3100);
 const HOST = "127.0.0.1";
+
+if (!fs.existsSync(path.join(OUT_DIR, "index.html"))) {
+  console.log("Static export out/ not found — running pnpm build first...");
+  execSync("pnpm build", { stdio: "inherit" });
+}
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",

@@ -1,41 +1,51 @@
 # CIN & LLPIN Checker
 
-A fast, client-side web tool to validate and decode Indian **Corporate Identity Numbers (CIN)** and **Limited Liability Partnership Identification Numbers (LLPIN)** in bulk.
+A fast, client-side web tool to validate and decode Indian **Corporate Identity Numbers (CIN)** and **Limited Liability Partnership Identification Numbers (LLPIN)** in bulk — built for CAs, lawyers, and business owners.
 
-Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for static export (`output: 'export'`).
+Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for static export (`output: "export"`).
 
-## What it decodes
+## What It Decodes & Validates
 
 - **21-character CIN** (e.g. `L17110MH1973PLC019786`):
   - Listing status (`L` = Listed, `U` = Unlisted)
-  - 5-digit NIC industry code + 2-digit NIC division label
-  - State / Union Territory ROC code (including legacy codes such as `OR`, `TG`, `UR`)
+  - 5-digit NIC industry code + 2-digit NIC-2004 division label
+  - State / Union Territory ROC code (all 36+ MCA jurisdictions, including legacy codes `OR`, `TG`, `UR`, `UA`, `DD`, `CG`)
   - Year of incorporation (`1850`–current year)
-  - Company ownership / type (`PLC`, `PTC`, `OPC`, `GOI`, `SGC`, `NPL`, `FTC`, `FLC`, `ULL`, `ULT`, `GAP`, `GAT`)
-  - 6-digit ROC registration number
+  - Company ownership / type (all 12 MCA codes: `PLC`, `PTC`, `OPC`, `GOI`, `SGC`, `NPL`, `FTC`, `FLC`, `ULL`, `ULT`, `GAP`, `GAT`)
+  - 6-digit ROC registration number (rejects all-zero `000000`)
+  - **MCA domain cross-checks**: rejects listed OPCs (`L...OPC...`) and pre-2014 OPCs
 - **LLPIN** (e.g. `AAA-1234`):
-  - Validated against the MCA `AAA-1234` format (flags missing hyphens and invalid prefix/suffix characters)
-- **Exact error reporting**: Every invalid CIN reports all broken segments at once with positions and expected rules.
-- **Bulk workflows**: Paste from Excel/CSV, drag-and-drop `.txt`/`.csv` files, load sample data, filter (`All` / `Valid` / `Invalid`), paginate large lists (50 per page or show all), copy TSV, or export full CSV.
+  - Validates `AAA-1234` format (rejects `0000` serials, flags missing hyphens with a suggested fix, normalizes Word/PDF en-dashes and em-dashes)
+- **Exact multi-issue error reporting**: Every broken segment in a 21-character CIN is reported at once with character positions.
+- **Real-world bulk workflows**:
+  - Paste one per line, comma/tab-separated lists, or multi-column CSV/Excel exports (`Company Name, CIN, Status`)
+  - Drag-and-drop or upload `.txt` / `.csv` files (handles UTF-8 BOM from Tally/Excel and rejects binary files)
+  - Filter (`All` / `Valid` / `Invalid`), paginate large lists (50 per page), copy TSV, or export full CSV (with spreadsheet formula-injection neutralization)
 
 ## Architecture
 
 ```
 src/
 ├── lib/
-│   ├── lookups.ts          # Official MCA state codes, company types, NIC divisions
-│   ├── decoder.ts          # Pure TypeScript CIN/LLPIN validator, batch parser, CSV/TSV exporter
+│   ├── lookups.ts          # Official MCA state codes, company types, NIC-2004 divisions
+│   ├── decoder.ts          # Pure TypeScript CIN/LLPIN validator, multi-column CSV parser, CSV/TSV exporter
 │   ├── sampleData.ts       # Curated valid & invalid sample dataset
 │   └── __tests__/
-│       └── decoder.test.ts # Vitest unit test suite
+│       └── decoder.test.ts # Vitest unit test suite (20 tests)
 ├── components/
 │   ├── InputBox.tsx        # Textarea card, file upload/drop, sample & clear actions
-│   ├── ResultsList.tsx     # Responsive table/cards, filters, pagination, Copy & CSV export
-│   └── FaqSection.tsx      # Accessible FAQ section
+│   ├── ResultsList.tsx     # Responsive desktop table & mobile stacked cards, filters, pagination, export
+│   └── FaqSection.tsx      # Accessible FAQ disclosure section
 └── app/
-    ├── layout.tsx          # Fonts (Inter + JetBrains Mono) & metadata
+    ├── layout.tsx          # Inter + JetBrains Mono fonts, OpenGraph & Twitter metadata
+    ├── icon.svg            # Brand chevron SVG favicon
+    ├── not-found.tsx       # Custom 404 page
     ├── globals.css         # Tailwind v4 theme
     └── page.tsx            # Single-page entry point
+e2e/
+└── cin-checker.spec.ts     # Playwright Desktop + Mobile E2E & WCAG 2.0/2.1 AA axe-core tests
+scripts/
+└── serve-static.mjs        # Zero-dependency static server for E2E testing against out/
 ```
 
 ## Local Development
@@ -45,14 +55,17 @@ pnpm install
 pnpm dev
 ```
 
-## Tests & Static Build
+## Verification & Quality Gates
 
 ```bash
-pnpm test       # Run Vitest unit tests
-pnpm lint       # Run ESLint
-pnpm build      # Build static export into out/
+pnpm audit      # Dependency vulnerability scan (0 vulnerabilities)
+pnpm test       # Vitest unit tests (including 5,000-line performance test)
+pnpm lint       # ESLint
+pnpm build      # Static export to out/
+pnpm test:e2e   # Playwright E2E + WCAG AA axe-core suite (Desktop & Mobile) against out/
 ```
 
-## Deployment
+## Deployment & CI Gate
 
-Because `next.config.ts` sets `output: "export"`, the `out/` directory can be deployed directly to **Vercel**, **Netlify**, **Cloudflare Pages**, or **GitHub Pages** with zero backend configuration.
+- **`vercel.json`**: Configures static `out/` serving, strict security headers (`HSTS`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), and a build-time gate (`pnpm test && pnpm exec tsc --noEmit && pnpm lint && pnpm build`).
+- **`.github/workflows/ci.yml`**: Runs `pnpm audit`, Vitest, TypeScript, ESLint, `pnpm build`, and the full Playwright Chromium E2E + axe-core suite on every PR and push to `main`.

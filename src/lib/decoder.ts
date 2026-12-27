@@ -79,8 +79,16 @@ export function decodeIdentifier(
     return { ...base, errors: ["Empty entry"] };
   }
 
-  // 1. Valid LLPIN: AAA-1234
+  // 1. Valid LLPIN: AAA-1234 (serial cannot be 0000)
   if (LLPIN_STRICT_REGEX.test(normalized)) {
+    if (normalized.endsWith("-0000")) {
+      return {
+        ...base,
+        entity: "LLP",
+        errors: ["Invalid LLPIN number '0000' — serial number cannot be 0000"],
+      };
+    }
+
     return {
       ...base,
       valid: true,
@@ -227,12 +235,30 @@ export function decodeIdentifier(
 
   // Segment 6: 6-digit ROC registration number
   let validRegNumber: string | null = null;
-  if (/^\d{6}$/.test(regNumber)) {
-    validRegNumber = regNumber;
-  } else {
+  if (!/^\d{6}$/.test(regNumber)) {
     errors.push(
       `Invalid registration number '${regNumber}' (pos 16–21) — must be 6 digits`
     );
+  } else if (regNumber === "000000") {
+    errors.push(
+      "Invalid registration number '000000' (pos 16–21) — cannot be all zeros"
+    );
+  } else {
+    validRegNumber = regNumber;
+  }
+
+  // Domain cross-checks: OPC rules under the Companies Act, 2013 (effective 2014)
+  if (validTypeCode === "OPC") {
+    if (listing === "Listed") {
+      errors.push(
+        "One Person Companies (OPC) cannot be listed — listing code (pos 1) must be U"
+      );
+    }
+    if (year !== null && year < 2014) {
+      errors.push(
+        `One Person Companies (OPC) were introduced in 2014 — incorporation year '${year}' is invalid for an OPC`
+      );
+    }
   }
 
   return {
@@ -253,8 +279,60 @@ export function decodeIdentifier(
 }
 
 /**
+ * Splits a single CSV/TSV/semicolon line while respecting double-quoted fields.
+ */
+function splitDelimitedLine(line: string): string[] {
+  const delimiter = line.includes("\t")
+    ? "\t"
+    : line.includes(";") && !line.includes(",")
+      ? ";"
+      : ",";
+
+  if (!line.includes(delimiter)) {
+    return [line.replace(/^["']|["']$/g, "").trim()].filter(Boolean);
+  }
+
+  const cells: string[] = [];
+  let current = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      cells.push(current.trim());
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+
+  return cells.map((c) => c.replace(/^["']|["']$/g, "").trim());
+}
+
+function looksLikeIdentifierToken(cell: string): boolean {
+  const cleaned = cell
+    .replace(/[\uFEFF\u200B-\u200D]/g, "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-")
+    .trim()
+    .toUpperCase();
+  return (
+    cleaned.length === 21 ||
+    LLPIN_STRICT_REGEX.test(cleaned) ||
+    LLPIN_NO_HYPHEN_REGEX.test(cleaned)
+  );
+}
+
+/**
  * Splits pasted text or uploaded .txt/.csv content into individual identifiers,
- * preserving line numbers and flagging duplicates.
+ * supporting single-column lists, multi-ID lines, and multi-column CSV/Excel exports.
  */
 export function decodeBatch(
   rawInput: string,
@@ -264,24 +342,50 @@ export function decodeBatch(
   const lines = cleanedInput.split(/\r?\n/);
   const seen = new Set<string>();
   const results: DecodedResult[] = [];
+  let detectedIdColumn: number | null = null;
+  let sawFirstNonEmptyLine = false;
 
   for (let i = 0; i < lines.length; i++) {
     const rawLine = lines[i].trim();
     if (!rawLine) continue;
 
-    // Support comma, semicolon, or tab-separated pastes (e.g., from Excel or CSV)
-    const tokens = rawLine
-      .split(/[\t,;]+/)
-      .map((t) => t.replace(/^["']|["']$/g, "").trim())
-      .filter(Boolean);
+    const cells = splitDelimitedLine(rawLine);
 
-    for (const token of tokens) {
-      const upper = token.toUpperCase();
-
-      // Skip common CSV column headers on the first non-empty line
-      if (results.length === 0 && HEADER_TOKENS.has(upper)) {
+    if (!sawFirstNonEmptyLine) {
+      sawFirstNonEmptyLine = true;
+      const headerIdx = cells.findIndex((c) =>
+        HEADER_TOKENS.has(c.toUpperCase())
+      );
+      if (headerIdx !== -1) {
+        if (cells.length > 1) {
+          detectedIdColumn = headerIdx;
+        }
         continue;
       }
+    }
+
+    let tokens: string[];
+    if (detectedIdColumn !== null && cells.length > 1) {
+      const cell = cells[detectedIdColumn] ?? "";
+      tokens = cell ? [cell] : [];
+    } else if (cells.length > 1) {
+      const nonEmpty = cells.filter(Boolean);
+      const idMatches = nonEmpty.filter(looksLikeIdentifierToken);
+      const hasProseCell = nonEmpty.some((c) => /\s/.test(c));
+      // If a multi-column row has prose (e.g., "Reliance Industries, L17110MH1973PLC019786")
+      // alongside an identifier, extract only the identifier column(s).
+      tokens = idMatches.length > 0 && hasProseCell ? idMatches : nonEmpty;
+    } else {
+      tokens = cells.filter(Boolean);
+    }
+
+    for (const token of tokens) {
+      const upper = token
+        .replace(/[\uFEFF\u200B-\u200D]/g, "")
+        .replace(/[\u2010-\u2015\u2212]/g, "-")
+        .trim()
+        .toUpperCase();
+      if (!upper) continue;
 
       const isDuplicate = seen.has(upper);
       seen.add(upper);
