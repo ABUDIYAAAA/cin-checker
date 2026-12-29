@@ -13,9 +13,7 @@ test.describe("CIN & LLPIN Checker E2E", () => {
       page.getByRole("heading", { name: /CIN & LLPIN Checker/i })
     ).toBeVisible();
 
-    await page
-      .getByRole("button", { name: "Decode CINs and LLPINs" })
-      .click();
+    await page.getByRole("button", { name: "Check", exact: true }).click();
 
     await expect(page.locator("main").getByRole("alert")).toContainText(
       "Paste at least one CIN or LLPIN to decode."
@@ -85,9 +83,7 @@ test.describe("CIN & LLPIN Checker E2E", () => {
     // Submitting a new list should reset filter back to All
     const textarea = page.getByLabel("Paste CINs or LLPINs, one per line");
     await textarea.fill("l17110mh1973plc019786\naaa-1234");
-    await page
-      .getByRole("button", { name: "Decode CINs and LLPINs" })
-      .click();
+    await page.getByRole("button", { name: "Check", exact: true }).click();
 
     await expect(page.getByRole("tab", { name: "All" })).toHaveAttribute(
       "aria-selected",
@@ -136,9 +132,7 @@ test.describe("CIN & LLPIN Checker E2E", () => {
     await page
       .getByLabel("Paste CINs or LLPINs, one per line")
       .fill(lines);
-    await page
-      .getByRole("button", { name: "Decode CINs and LLPINs" })
-      .click();
+    await page.getByRole("button", { name: "Check", exact: true }).click();
 
     const results = page.getByRole("region", { name: "Decoded results" });
     await expect(results).toContainText("120 checked");

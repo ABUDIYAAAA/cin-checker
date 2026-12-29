@@ -322,7 +322,7 @@ export function decodeIdentifier(
     }
   }
 
-  // Statutory domain cross-checks: OPC rules under the Companies Act, 2013 (effective 2014)
+  // Statutory domain cross-checks: OPC & Private Limited listing rules
   if (validTypeCode === "OPC") {
     if (listing === "Listed") {
       semanticErrors.push(
@@ -334,6 +334,12 @@ export function decodeIdentifier(
         `One Person Companies (OPC) were introduced in 2014 — incorporation year '${year}' is invalid for an OPC`
       );
     }
+  }
+
+  if (validTypeCode === "PTC" && listing === "Listed") {
+    semanticErrors.push(
+      "Listed Private Limited Company (L + PTC) — private companies cannot list equity shares; verify if pos 1 should be U (unless this is a rare debt-listed entity)"
+    );
   }
 
   const formatValid = formatErrors.length === 0;

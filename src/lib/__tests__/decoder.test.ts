@@ -87,6 +87,16 @@ describe("decodeIdentifier — valid CINs", () => {
     expect(tgRes.stateName).toBe("Telangana (legacy code, still valid)");
     expect(tgRes.warnings).toEqual([]);
 
+    const poRes = decodeIdentifier("U17110PO2005PTC001234", 1, false, 2026);
+    expect(poRes.valid).toBe(true);
+    expect(poRes.stateIsHistorical).toBe(true);
+    expect(poRes.stateName).toBe("Puducherry (legacy code, still valid)");
+
+    const ucRes = decodeIdentifier("U45201UC2008PLC004321", 1, false, 2026);
+    expect(ucRes.valid).toBe(true);
+    expect(ucRes.stateIsHistorical).toBe(true);
+    expect(ucRes.stateName).toBe("Uttarakhand (legacy code, still valid)");
+
     const utRes = decodeIdentifier("U45201UT2019PLC004321", 1, false, 2026);
     expect(utRes.valid).toBe(true);
     expect(utRes.stateIsHistorical).toBe(false);
@@ -204,6 +214,12 @@ describe("decodeIdentifier — invalid CINs", () => {
     expect(pre2014Opc.formatValid).toBe(true);
     expect(pre2014Opc.semanticValid).toBe(false);
     expect(pre2014Opc.errors[0]).toContain("2014");
+
+    const listedPtc = decodeIdentifier("L72900MH2020PTC123456", 1, false, 2026);
+    expect(listedPtc.valid).toBe(false);
+    expect(listedPtc.formatValid).toBe(true);
+    expect(listedPtc.semanticValid).toBe(false);
+    expect(listedPtc.errors[0]).toContain("Listed Private Limited");
 
     const zeroCin = decodeIdentifier("U72900MH2020PTC000000", 1, false, 2026);
     expect(zeroCin.valid).toBe(true);

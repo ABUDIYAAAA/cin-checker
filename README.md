@@ -11,7 +11,7 @@ Built with Next.js (App Router), TypeScript, and Tailwind CSS, configured for st
 
 ## How this was built
 
-Built with Antigravity (Gemini) as the coding agent, then reviewed and refined file by file. The full raw session transcript is included in [ai-chats/transcript_full.jsonl](./ai-chats/transcript_full.jsonl), and a script-formatted Markdown version is in [ai-chats/antigravity.md](./ai-chats/antigravity.md) (alongside additional AI review chats in [ai-chats/](./ai-chats/)).
+Built iteratively with Antigravity (Gemini) as the coding agent, supplemented with external code/domain reviews in ChatGPT and verified via Vitest and Playwright E2E tests. The full session transcript is in [ai-chats/transcript_full.jsonl](./ai-chats/transcript_full.jsonl), with a script-formatted Markdown export in [ai-chats/antigravity.md](./ai-chats/antigravity.md) and additional review chats in [ai-chats/](./ai-chats/).
 
 ## Validation Scope & Sources
 

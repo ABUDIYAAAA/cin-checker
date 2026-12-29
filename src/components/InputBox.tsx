@@ -113,11 +113,11 @@ export function InputBox({
           autoComplete="off"
           autoCorrect="off"
           placeholder={"L17110MH1973PLC019786\nAAA-1234"}
-          className="block w-full resize-y rounded-t-xl bg-transparent px-4 pt-4 pb-3 font-mono text-sm leading-relaxed text-[#181C2E] placeholder:text-[#9CA3AF] focus:outline-none sm:px-5 sm:pt-5 sm:text-[15px]"
+          className="block w-full resize-none rounded-t-xl bg-transparent px-4 pt-4 pb-3 font-mono text-sm leading-relaxed text-[#181C2E] placeholder:text-[#9CA3AF] focus:outline-none sm:px-5 sm:pt-5 sm:text-[15px]"
         />
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F3F4F6] px-4 py-2.5 sm:px-5">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#6B7280] sm:text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] px-4 py-3 sm:px-5">
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm">
             <input
               ref={fileInputRef}
               type="file"
@@ -128,14 +128,14 @@ export function InputBox({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="cursor-pointer font-medium text-[#4B5563] underline-offset-4 transition-colors hover:text-[#8B54A4] hover:underline"
+              className="cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] transition-colors hover:border-[#8B54A4] hover:text-[#8B54A4] sm:text-sm"
             >
               Upload .txt / .csv
             </button>
             <button
               type="button"
               onClick={onLoadSample}
-              className="cursor-pointer font-medium text-[#4B5563] underline-offset-4 transition-colors hover:text-[#8B54A4] hover:underline"
+              className="cursor-pointer rounded-lg border border-[#D1D5DB] bg-white px-3 py-1.5 text-xs font-medium text-[#374151] transition-colors hover:border-[#8B54A4] hover:text-[#8B54A4] sm:text-sm"
             >
               Load sample
             </button>
@@ -143,13 +143,13 @@ export function InputBox({
               <button
                 type="button"
                 onClick={onClear}
-                className="cursor-pointer text-[#6B7280] underline-offset-4 transition-colors hover:text-[#181C2E] hover:underline"
+                className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#6B7280] transition-colors hover:text-[#181C2E] sm:text-sm"
               >
                 Clear
               </button>
             )}
             {nonEmptyLines > 0 && (
-              <span className="tabular-nums text-[#6B7280]">
+              <span className="pl-1 tabular-nums text-xs text-[#6B7280]">
                 {nonEmptyLines.toLocaleString()}{" "}
                 {nonEmptyLines === 1 ? "line" : "lines"}
               </span>
@@ -159,13 +159,13 @@ export function InputBox({
           <button
             type="button"
             onClick={() => onSubmit()}
-            aria-label="Decode CINs and LLPINs"
-            title="Decode (Cmd/Ctrl + Enter)"
-            className="inline-flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg bg-[#8B54A4] text-white transition-colors hover:bg-[#74428C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B54A4] active:bg-[#633678]"
+            title="Check CINs and LLPINs (Cmd/Ctrl + Enter)"
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#8B54A4] px-4 text-sm font-medium text-white transition-colors hover:bg-[#74428C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8B54A4] active:bg-[#633678]"
           >
+            <span>Check</span>
             <svg
-              width="16"
-              height="16"
+              width="14"
+              height="14"
               viewBox="0 0 16 16"
               fill="none"
               aria-hidden="true"
